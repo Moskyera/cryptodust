@@ -81,7 +81,7 @@ const EXTERNAL_LINKS = [
   },
 ] as const
 
-const DONATION_ADDRESS = '0x38be95f628ed004a000ddf8724142a95e3c4b492'
+const DONATION_ADDRESS = '0x80e5717d17c4c678fb5ad82059c6d5636eef79f9'
 
 // Named views: one click sets a meaningful size+label combination instead of
 // asking the user to assemble it from two abstract controls.

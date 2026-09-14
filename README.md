@@ -26,7 +26,7 @@ If you enjoy CryptoDUST and want to help maintain and improve it:
 
 **Ethereum donations:**
 ```
-0x38be95f628ed004a000ddf8724142a95e3c4b492
+0x80e5717d17c4c678fb5ad82059c6d5636eef79f9
 ```
 
 Your support is greatly appreciated!

@@ -1,0 +1,130 @@
+.market-drawer {
+  --gutter: clamp(8px, 3vw, 22px);
+  height: min(68dvh, 660px);
+  padding: 0 max(var(--gutter), env(safe-area-inset-right)) env(safe-area-inset-bottom) max(var(--gutter), env(safe-area-inset-left));
+  background: #0d111d;
+  border-top: 1px solid #2a3244;
+  border-radius: 18px 18px 0 0;
+}
+
+.market-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.market-pages button {
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 10px;
+  min-height: 34px;
+  padding: 0 clamp(8px, 1vw, 16px);
+  font-size: 12px;
+  font-weight: 500;
+  color: #b7c3d7;
+  font-variant-numeric: tabular-nums;
+}
+
+.market-pages .market-chain {
+  color: #cebaff;
+  border-color: rgb(167 139 250 / 28%);
+}
+
+.market-pages button:hover {
+  background: rgb(255 255 255 / 6%);
+}
+
+.market-pages button[aria-current] {
+  color: #0d111d;
+  background: #67f6ff;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.market-drawer .market-table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.market-drawer .market-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #121929;
+  color: #a7b5ca;
+  padding-block: 10px;
+  letter-spacing: 0.6px;
+  font-size: 10px;
+}
+
+.market-drawer .market-table td {
+  padding-block: 5px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.market-drawer .market-table :is(th, td):last-child {
+  width: 52px;
+  padding-inline: 0;
+}
+
+.market-star {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: #8998b0;
+  border-radius: 10px;
+}
+
+.market-star:hover {
+  background: rgb(255 255 255 / 6%);
+  color: white;
+}
+
+.market-star[aria-pressed="true"] {
+  color: #fbbf24;
+}
+
+.market-star[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+@media (max-width: 767px), (max-height: 520px) {
+  .market-drawer {
+    height: calc(100dvh - env(safe-area-inset-top) - 12px);
+  }
+}
+
+@media (max-width: 767px) {
+  .market-pages {
+    margin: 0 0 8px;
+    gap: 4px;
+  }
+
+  .market-pages button {
+    flex: 1 0 calc(20% - 4px);
+    padding: 0 2px;
+    min-height: 38px;
+    font-size: 11px;
+  }
+
+  .market-drawer .market-table :is(th, td) {
+    padding-inline: 2px;
+  }
+
+  /* The coin column gets the remaining space. Keep the numbers aligned even
+     for long token names and three-digit row indices. */
+  .market-drawer .market-table th:first-child { width: 25px; }
+  .market-drawer .market-table th:nth-child(2) { width: auto; }
+  .market-drawer .market-table th:nth-child(3) { width: clamp(70px, 21vw, 110px); }
+  .market-drawer .market-table th:nth-child(4) { width: clamp(59px, 16vw, 80px); }
+  .market-drawer .market-table :is(th, td):last-child { width: 40px; }
+}
+
+@media (max-width: 359px) {
+  .market-pages button,
+  .market-drawer .market-table td:nth-child(4) span { font-size: 10px; }
+  .market-drawer .market-table td:nth-child(3) { font-size: 11px; }
+}

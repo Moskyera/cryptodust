@@ -3,6 +3,8 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import './index.css'
+import './market-table.css'
+import './interface.css'
 
 const container = document.getElementById('root')!
 

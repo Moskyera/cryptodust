@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react'
 import { Visualization } from './components/Visualization'
+import { MarketFilters, MarketSearch, MarketSummary, MarketTabs, MoveBalance, ToolMenu } from './components/MarketControls'
 import { FlowPanel } from './components/FlowPanel'
 import { CoinPriceChart } from './components/CoinPriceChart'
 import { TabLoading } from './components/TabLoading'
@@ -9,7 +10,8 @@ import { usePrices, getCoinHistory, formatCompactPrice, coinSourceLink, ECOSYSTE
 import { shareCoinCard, downloadCoinCard, copyCoinCard, buildMultiCard, copyMultiCoinCard, downloadMultiCoinCard, shareMultiCoinCard, buildBattlefieldCard, copyBattlefieldCard, downloadBattlefieldCard, shareBattlefieldCard, type CardPeriod } from './lib/shareCard'
 import {
   Zap, Pause, Play, Gauge, Search, RefreshCw, Download, Copy, Heart,
-  X, Coins, BarChart3, Bitcoin, Layers, ArrowUpRight, Check, Bell, BellRing, Tv, Share2, Swords,
+  X, Coins, Star, Layers, ArrowUpRight, Check, Bell, BellRing, Tv, Share2, Swords, Menu, Settings2,
+  ChevronDown, ChevronUp, SlidersHorizontal, Droplet, Mountain, Flame, MousePointer2, Table2,
 } from 'lucide-react'
 import { isPushSupported, getPushSubscription, enablePushAlerts, disablePushAlerts, syncPushPrefs } from './lib/push'
 
@@ -55,33 +57,28 @@ const EXTERNAL_LINKS = [
     label: 'ProveX',
     href: 'https://app.provex.com',
     img: 'https://app.provex.com/provex.webp',
-    ring: 'hover:border-orange-500/60 hover:text-orange-200 hover:bg-orange-500/10',
-    text: 'text-orange-300',
   },
   {
     label: 'LibertySwap',
     href: 'https://libertyswap.finance',
     img: 'https://libertyswap.finance/logo.svg',
-    ring: 'hover:border-cyan-500/60 hover:text-cyan-200 hover:bg-cyan-500/10',
-    text: 'text-cyan-300',
   },
   {
     label: 'iNFO DUST',
     href: 'https://t.me/iNFO_DUST',
     img: 'https://upload.wikimedia.org/wikipedia/commons/8/82/Telegram_logo.svg',
-    ring: 'hover:border-blue-500/60 hover:text-blue-200 hover:bg-blue-500/10',
-    text: 'text-blue-300',
   },
   {
     label: 'SimpleX',
     href: 'https://smp16.simplex.im/c#k7z6aPXx-XHUGQE85X8R3fixZ7HITSmqC_eKlYsX9Y4',
     img: 'https://upload.wikimedia.org/wikipedia/en/8/81/SimpleX_Logo.png',
-    ring: 'hover:border-purple-500/60 hover:text-purple-200 hover:bg-purple-500/10',
-    text: 'text-purple-300',
   },
 ] as const
 
 const DONATION_ADDRESS = '0x80e5717d17c4c678fb5ad82059c6d5636eef79f9'
+
+// Keep the touch list when a narrow phone rotates to landscape.
+const MOBILE_QUERY = '(max-width: 767px), (pointer: coarse) and (max-width: 960px) and (max-height: 500px)'
 
 // Named views: one click sets a meaningful size+label combination instead of
 // asking the user to assemble it from two abstract controls.
@@ -94,15 +91,17 @@ const VIEWS: Array<{
   size: SizeMetricOption
   top: TopLabelOption
   hint: string
+  icon: typeof Flame
 }> = [
-  { key: 'movers', label: '🔥 Movers', size: 'change_24h', top: 'price', hint: 'Planet size follows the 24h move — the default pulse of the market' },
-  { key: 'market', label: '💰 Market', size: 'market_cap', top: 'price', hint: 'Planet size follows market cap — the classic weight map' },
-  { key: 'liquidity', label: '💧 Liquidity', size: 'liquidity', top: 'price', hint: 'Planet size follows DEX pool depth — the honest metric for galaxy tokens' },
-  { key: 'ath', label: '🏔 ATH', size: 'ath', top: 'price', hint: 'Planet size follows distance from the all-time high — peaks vs graveyard' },
+  { key: 'movers', icon: Flame, label: 'Movers', size: 'change_24h', top: 'price', hint: 'Planet size follows the 24h move — the default pulse of the market' },
+  { key: 'market', icon: Coins, label: 'Market', size: 'market_cap', top: 'price', hint: 'Planet size follows market cap — the classic weight map' },
+  { key: 'liquidity', icon: Droplet, label: 'Liquidity', size: 'liquidity', top: 'price', hint: 'Planet size follows DEX pool depth — the honest metric for galaxy tokens' },
+  { key: 'ath', icon: Mountain, label: 'ATH', size: 'ath', top: 'price', hint: 'Planet size follows distance from the all-time high — peaks vs graveyard' },
 ]
 
 export default function App() {
   const { tokens, sections, isLoading, error, freshness, asOf, stale } = usePrices()
+  const waitingForCoins = isLoading && tokens.length === 0
 
   // What the header may claim about the numbers on screen. STORED is a build
   // saved on this device, shown with its age so a two-hour-old price is never
@@ -174,19 +173,17 @@ export default function App() {
 
   // Which named view (if any) matches the current combination
   const activeView = VIEWS.find(v => v.size === sizeMetric && v.top === topLabel)?.key ?? 'custom'
-  const [showViewCustom, setShowViewCustom] = useState(false)
-  const [showSettings, setShowSettings] = useState(false)
-  const [isMobile, setIsMobile] = useState(false)
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches)
 
   // PWA Install prompt - only for mobile, minimal non-intrusive addition
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
 
-  // Simple mobile detection for planet sizing and UI
   React.useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 768)
+    const media = window.matchMedia(MOBILE_QUERY)
+    const checkMobile = () => setIsMobile(media.matches)
     checkMobile()
-    window.addEventListener('resize', checkMobile)
-    return () => window.removeEventListener('resize', checkMobile)
+    media.addEventListener('change', checkMobile)
+    return () => media.removeEventListener('change', checkMobile)
   }, [])
 
   // PWA install prompt listener - careful, only used for mobile install button
@@ -208,6 +205,12 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState(0)
   const [searchTerm, setSearchTerm] = useState('')
   const [highlightUntil, setHighlightUntil] = useState(0)
+  // The highlight expires even when there is no intervening feed refresh.
+  React.useEffect(() => {
+    if (!highlightUntil) return
+    const timer = window.setTimeout(() => setHighlightUntil(0), Math.max(0, highlightUntil - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [highlightUntil])
   const [physicsPaused, setPhysicsPaused] = useState(false)
   const [performanceMode, setPerformanceMode] = useState(() => {
     try {
@@ -609,13 +612,9 @@ export default function App() {
     // (the kick is handled inside Visualization)
   }
 
-  // Pagination: 100 coins per page for the first 5 tabs (0-499).
-  // PulseChain tab (the 6th / last) shows up to ~98 pure PulseChain coins (the ones from
-  // the ecosystem category + curated + special, limited in prices.ts).
-  // No leaks, previous tabs untouched.
+  // Five 100-coin pages followed by the ecosystem tabs.
   const PAGE_SIZE = 100
   const MAIN_PAGES = 5 // 0–500, in pages of 100
-  const MAIN_SECTION_SIZE = MAIN_PAGES * PAGE_SIZE
 
   // Pages = five top-500 slices + one galaxy tab per ecosystem section
   // (PulseChain, Base, Solana, ... — whatever prices.ts delivered).
@@ -623,8 +622,7 @@ export default function App() {
     const defs: Array<{ label: string; start: number; end: number; key?: string; pending?: boolean }> = []
     for (let i = 0; i < MAIN_PAGES; i++) {
       const start = i * PAGE_SIZE
-      const end = Math.max(start, Math.min(start + PAGE_SIZE, Math.min(tokens.length, MAIN_SECTION_SIZE)))
-      defs.push({ label: `${start}–${end}`, start, end: start + PAGE_SIZE })
+      defs.push({ label: `${start + 1}–${start + PAGE_SIZE}`, start, end: start + PAGE_SIZE })
     }
     // Every chain tab is drawn from the first paint, whether its coins have
     // arrived or not. Deriving the strip from `sections` alone meant three tabs
@@ -644,7 +642,7 @@ export default function App() {
       }
     }
     return defs
-  }, [tokens.length, sections])
+  }, [sections])
 
   const totalPages = pageDefs.length
   const safePage = Math.min(currentPage, totalPages - 1)
@@ -691,9 +689,20 @@ export default function App() {
   const baseScale = isMobile ? 0.45 : 1
   const planetScale = baseScale
 
-  // Top offset for the collapsible pages/tabs panel on desktop only.
-  // Expanded: ~46px (tabs bar) so planets stay below it. Minimized: tiny 7px bar for max planet surface.
-  const desktopTopOffset = !isMobile ? (pagesPanelExpanded ? 46 : 7) : 0
+  // A long chain ledger can wrap below the tabs on a tablet. Reserve the
+  // actual strip height for the planets and the selected coin panel.
+  const pagesRef = useRef<HTMLDivElement>(null)
+  const [stripHeight, setStripHeight] = useState(46)
+  React.useLayoutEffect(() => {
+    const strip = pagesRef.current
+    if (!strip || !pagesPanelExpanded || tvMode) return
+    const measure = () => setStripHeight(strip.offsetHeight)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(strip)
+    return () => observer.disconnect()
+  }, [isMobile, pagesPanelExpanded, tvMode])
+  const desktopTopOffset = isMobile || tvMode ? 0 : pagesPanelExpanded ? stripHeight : 7
 
   // Helper to determine blockchain for a coin.
   // Uses existing PULSECHAIN_IDS + static map for common chains.
@@ -765,6 +774,8 @@ export default function App() {
         return
       }
 
+      // Leave keyboard activation and navigation of native controls intact.
+      if (tag === 'select' || (e.key === ' ' && (tag === 'button' || tag === 'summary'))) return
       const key = e.key.toLowerCase()
       const tokens = currentPageTokensRef.current
       const currentSel = selectedIdRef.current
@@ -826,558 +837,179 @@ export default function App() {
     )
   }
 
+  const searchMarket = (value: string) => {
+    setSearchTerm(value)
+    setCurrentPage(0)
+  }
+  const highlighting = highlightUntil > Date.now()
+  const highlightButton = (
+    <button
+      className="action-button highlight-button"
+      onClick={highlightBigMovers}
+      title="Highlight big movers for 45s (H)"
+      aria-label="Highlight big movers"
+      aria-pressed={highlighting}
+    >
+      <Zap size={17} /><span>{highlighting ? 'Highlighting' : 'Big movers'}</span>
+    </button>
+  )
+  const marketSummary = <MarketSummary stats={marketStats} matching={filteredTokens.length} total={tokens.length} />
+  const portfolio = portfolioValue > 0 && (
+    <div className="portfolio-total" title="Total value of your holdings in Favorites">
+      <span>Portfolio</span>
+      <strong>${portfolioValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+    </div>
+  )
+
   return (
     <div className={`app-shell relative h-[100dvh] w-screen text-white overflow-hidden flex flex-col ${tvMode ? 'tv-on' : ''}`}>   {/* 100dvh is much better on mobile than h-screen */}
       {/* Space backdrop — nebula tints + two twinkling star layers. Fixed and
           composited, so it costs nothing on scroll; the transparent canvas lets
           the planets float over it. Shared by desktop and mobile. */}
       <div className="app-backdrop" aria-hidden="true" />
-      {/* Top Navigation - Premium cyberpunk style (hidden on mobile for maximum planet space + clean view) */}
-      <nav className="nav-hairline bg-[#0a0a12]/80 backdrop-blur-xl z-50 flex-shrink-0 hidden md:block">
-        <div className="w-full px-4 lg:px-5 h-14 flex items-center justify-between gap-x-4">
-          <div className="flex items-center gap-x-3 flex-shrink-0">
-            {/* Logo - using the new custom CryptoDUST logo */}
-            <div className="flex items-center gap-x-2.5 group">
-              <img
-                src="/cryptodust-logo.png"
-                alt="CryptoDUST"
-                className="w-9 h-9 object-contain drop-shadow-[0_0_10px_rgba(251,191,36,0.35)] group-hover:scale-105 transition-transform"
-              />
-              <div className="leading-none">
-                <div className="flex items-baseline gap-x-1">
-                  <span className="font-semibold tracking-[-1.1px] text-[22px]">Crypto</span>
-                  <span className="wordmark-dust font-bold tracking-[-1.1px] text-[22px]">DUST</span>
-                </div>
-                <div className="text-[9px] text-[#6b7280] mt-0.5 tracking-[1.4px] hidden lg:block">
-                  MARKET VISUALIZER
-                </div>
-              </div>
-            </div>
-
-            {/* Driven by the feed, not hardcoded. It used to be unconditional
-                JSX, so it went on claiming LIVE while the toast underneath said
-                the app was serving cached values. */}
-            <div
-              className={`flex items-center gap-x-1.5 px-2.5 py-1 rounded-full text-[10px] border ${feedPill.box}`}
-              title={feed.title}
-            >
-              <div className={`w-1.5 h-1.5 rounded-full ${feedPill.dot}`} />
-              <span className={`font-semibold tracking-[1.2px] tabular-nums ${feedPill.text}`}>
-                {feed.label}
-              </span>
-            </div>
+      <header className="app-header">
+        <div className="brand-group">
+          <div className="brand" aria-label="CryptoDUST market visualizer">
+            <span className="brand-orbit" aria-hidden />
+            <span>Crypto<span className="wordmark-dust">DUST</span></span>
           </div>
-
-          <div className="flex items-center gap-x-2 text-sm min-w-0">
-            {/* HIGHLIGHT BIG MOVERS — label collapses on narrower desktops instead of overflowing */}
-            <button
-              onClick={highlightBigMovers}
-              title="Highlight big movers for 45s (H)"
-              className={`premium-button px-3 xl:px-4 h-9 text-[13px] font-semibold rounded-2xl flex items-center gap-x-2 border flex-shrink-0 ${
-                highlightUntil > Date.now()
-                  ? 'bg-gradient-to-r from-orange-500 to-red-500 text-white border-orange-400 shadow-[0_0_20px_rgb(249,115,22,0.4)]'
-                  : 'bg-orange-500/10 text-orange-400 hover:bg-orange-500/20 border-orange-500/25'
-              }`}
-            >
-              <Zap className="w-4 h-4 flex-shrink-0" />
-              <span className="hidden lg:inline whitespace-nowrap">
-                {highlightUntil > Date.now() ? 'Highlighting' : 'Big movers'}
-              </span>
-            </button>
-
-            {/* Search — real icon + ⌘K hint (the old one showed a decorative "⌘" as the icon) */}
-            <div className="relative group flex-shrink min-w-0">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6b7280] group-focus-within:text-[#67f6ff] transition-colors pointer-events-none" />
-              <input
-                ref={searchRef}
-                type="text"
-                placeholder="Search coins..."
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value)
-                  setCurrentPage(0)
-                }}
-                className="bg-[#0b0b12] border border-[#25252f] rounded-2xl pl-9 pr-16 h-9 text-sm w-44 xl:w-64 focus:outline-none focus:border-[#67f6ff] focus:bg-[#111118] focus:w-64 xl:focus:w-72 transition-all placeholder:text-[#6b7280]"
-              />
-              {searchTerm ? (
-                <button
-                  onClick={() => { setSearchTerm(''); setCurrentPage(0) }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6b7280] hover:text-white"
-                  aria-label="Clear search"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              ) : (
-                <span className="kbd absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none hidden xl:block">
-                  ⌘K
-                </span>
-              )}
-            </div>
-
-            <button
-              onClick={() => window.location.reload()}
-              title="Refresh market data"
-              aria-label="Refresh market data"
-              className="premium-button flex items-center justify-center w-9 h-9 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/80 hover:text-white flex-shrink-0"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
-
-            <div className="w-px h-6 bg-white/10 mx-0.5 flex-shrink-0" />
-
-            {/* Battlefield: live 3D on-chain combat at /battlefield. Desktop only,
-                the WebGL scene is too heavy for phones. */}
-            <a
-              href="/battlefield"
-              target="_blank"
-              rel="noopener"
-              title="PulseChain Battlefield"
-              className="premium-button group flex items-center gap-x-2 h-9 px-1.5 2xl:pr-3.5 rounded-2xl bg-red-500/[0.06] border border-red-500/25 text-red-300 hover:border-red-400/60 hover:text-red-100 hover:bg-red-500/15 flex-shrink-0"
-            >
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-red-500/15 ring-1 ring-red-400/25 transition-transform group-hover:scale-105">
-                <Swords className="w-4 h-4" />
-              </span>
-              <span className="font-semibold tracking-tight text-[13px] hidden 2xl:inline whitespace-nowrap">
-                Battlefield
-              </span>
-            </a>
-
-            <div className="w-px h-6 bg-white/10 mx-0.5 flex-shrink-0" />
-
-            {/* Partner links — icon-first pills. Labels appear when there's room,
-                so the bar stops overflowing on 1280–1440px screens. */}
-            <div className="flex items-center gap-x-1.5 flex-shrink-0">
-              {EXTERNAL_LINKS.map(link => (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={link.label}
-                  className={`premium-button group flex items-center gap-x-2 h-9 px-1.5 2xl:pr-3.5 rounded-2xl bg-white/[0.04] border border-white/10 ${link.text} ${link.ring}`}
-                >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15 p-0.5 transition-transform group-hover:scale-105">
-                    <img src={link.img} alt="" className="h-full w-full object-contain" />
-                  </span>
-                  <span className="font-semibold tracking-tight text-[13px] hidden 2xl:inline whitespace-nowrap">
-                    {link.label}
-                  </span>
-                </a>
-              ))}
-            </div>
-
-            <div className="w-px h-6 bg-white/10 mx-0.5 flex-shrink-0" />
-
-            {/* Price alerts — Web Push, like CoinGecko's but from CryptoDUST */}
-            {pushSupported && (
-              <button
-                onClick={togglePushAlerts}
-                disabled={pushBusy}
-                className={`premium-button flex items-center justify-center w-9 h-9 rounded-2xl border flex-shrink-0 ${
-                  pushEnabled
-                    ? 'bg-[#67f6ff]/15 border-[#67f6ff]/40 text-[#67f6ff]'
-                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-white/70 hover:text-white'
-                }`}
-                title={pushEnabled
-                  ? 'Price alerts on: your favorites alert at ±10% / 24h. Click to disable.'
-                  : 'Enable price alerts for your favorite coins (±10% / 24h)'}
-                aria-label="Toggle price alerts"
-              >
-                {pushEnabled ? <BellRing className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
-              </button>
-            )}
-
-            {/* Donate */}
-            <button
-              onClick={() => setShowDonateModal(true)}
-              className="premium-button flex items-center gap-x-2 px-3 h-9 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 hover:border-amber-500/50 text-amber-300 hover:text-amber-200 text-[13px] flex-shrink-0"
-              title="Support the project with ETH"
-            >
-              <Heart className="w-4 h-4" />
-              <span className="font-semibold tracking-tight hidden xl:inline">Donate</span>
-            </button>
-
-            {/* Multi-coin snapshot card */}
-            <button
-              onClick={openMultiCard}
-              className="premium-button flex items-center justify-center w-9 h-9 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/70 hover:text-white flex-shrink-0"
-              title="Create a snapshot card with up to 5 coins"
-              aria-label="Create a multi-coin card"
-            >
-              <Layers className="w-4 h-4" />
-            </button>
-
-            {/* TV / Ambient mode — fullscreen planets, auto-cycling pages */}
-            <button
-              onClick={enterTvMode}
-              className="premium-button flex items-center justify-center w-9 h-9 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/70 hover:text-white flex-shrink-0"
-              title="TV mode — fullscreen ambient view, pages rotate every 45s (Esc to exit)"
-              aria-label="Enter TV mode"
-            >
-              <Tv className="w-4 h-4" />
-            </button>
-
-            {/* Export group */}
-            <div className="flex items-center bg-white/5 rounded-2xl border border-white/10 h-9 overflow-hidden flex-shrink-0">
-              <button
-                onClick={() => {
-                  const canvas = compositeCanvas()
-                  if (canvas) {
-                    const link = document.createElement('a')
-                    link.download = `cryptodust-${new Date().toISOString().slice(0, 10)}.png`
-                    link.href = canvas.toDataURL('image/png')
-                    link.click()
-                  }
-                }}
-                className="h-full px-3 flex items-center gap-1.5 text-xs text-white/80 hover:text-white hover:bg-white/10 border-r border-white/10 transition-colors"
-                title="Download the visualization as PNG"
-                aria-label="Download the visualization as PNG"
-              >
-                <Download className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => {
-                  const canvas = compositeCanvas()
-                  if (!canvas) return
-                  canvas.toBlob(async (blob) => {
-                    if (!blob) return
-                    try {
-                      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
-                      setCopiedCanvas(true)
-                      setTimeout(() => setCopiedCanvas(false), 1800)
-                    } catch {
-                      /* clipboard blocked — the download button above still works */
-                    }
-                  })
-                }}
-                className="h-full px-3 flex items-center text-xs text-white/80 hover:text-white hover:bg-white/10 transition-colors"
-                title="Copy the visualization to clipboard"
-                aria-label="Copy the visualization to clipboard"
-              >
-                {copiedCanvas
-                  ? <Check className="w-4 h-4 text-emerald-400" />
-                  : <Copy className="w-4 h-4" />}
-              </button>
-            </div>
-          </div>
+          <span className={`feed-status ${feedPill.box} ${feedPill.text}`} title={feed.title} role="status">
+            <span className={feedPill.dot} />
+            {feed.label}
+          </span>
         </div>
-      </nav>
 
-      {/* Slim mobile header — the app had no branding at all on phones. */}
-      <header className="nav-hairline md:hidden flex-shrink-0 bg-[#0a0a12]/80 backdrop-blur-xl z-50">
-        <div className="h-12 px-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <img src="/cryptodust-logo.png" alt="CryptoDUST" className="w-7 h-7 object-contain flex-shrink-0" />
-            <div className="flex items-baseline gap-1 leading-none">
-              <span className="font-semibold tracking-[-0.8px] text-lg">Crypto</span>
-              <span className="wordmark-dust font-bold tracking-[-0.8px] text-lg">DUST</span>
-            </div>
-            <span
-              className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full border flex-shrink-0 ${feedPill.box}`}
-              title={feed.title}
-            >
-              <span className={`w-1 h-1 rounded-full ${feedPill.dot}`} />
-              <span className={`text-[8px] font-semibold tracking-[1px] tabular-nums ${feedPill.text}`}>
-                {feed.label}
-              </span>
-            </span>
-          </div>
+        {!isMobile && <MarketSearch inputRef={searchRef} value={searchTerm} onSearch={searchMarket} />}
 
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            {deferredPrompt && (
-              <button
-                onClick={handleInstallClick}
-                className="text-[11px] font-medium px-2.5 py-1.5 rounded-xl bg-orange-500/12 text-orange-300 border border-orange-500/30 active:bg-orange-500/25"
-              >
-                Install
+        <div className="header-actions">
+          {!isMobile && (
+            <>
+              {highlightButton}
+              <a className="action-button battlefield" href="/battlefield" target="_blank" rel="noopener" title="PulseChain Battlefield" aria-label="PulseChain Battlefield">
+                <Swords size={17} /><span>Battlefield</span>
+              </a>
+              <span className="toolbar-divider" />
+              <button className="icon-button" title="Refresh market data" aria-label="Refresh market data" onClick={() => window.location.reload()}>
+                <RefreshCw size={17} />
               </button>
-            )}
+            </>
+          )}
+          {pushSupported && (
             <button
-              onClick={openMultiCard}
-              aria-label="Create a multi-coin card"
-              className="m-chip w-8 h-8 flex items-center justify-center rounded-xl border border-white/10 text-white/70"
+              onClick={togglePushAlerts}
+              disabled={pushBusy}
+              aria-pressed={pushEnabled}
+              className="icon-button"
+              title={pushEnabled
+                ? 'Price alerts on: favorites notify at ±10% / 24h. Click to disable.'
+                : 'Enable price alerts for your favorite coins (±10% / 24h)'}
+              aria-label="Toggle price alerts"
             >
-              <Layers className="w-3.5 h-3.5" />
+              {pushEnabled ? <BellRing size={18} /> : <Bell size={18} />}
             </button>
-            {pushSupported && (
-              <button
-                onClick={togglePushAlerts}
-                disabled={pushBusy}
-                aria-label="Toggle price alerts"
-                className={`m-chip w-8 h-8 flex items-center justify-center rounded-xl border ${
-                  pushEnabled
-                    ? 'bg-[#67f6ff]/15 border-[#67f6ff]/40 text-[#67f6ff]'
-                    : 'bg-white/5 border-white/10 text-white/70 active:bg-white/10'
-                }`}
-              >
-                {pushEnabled ? <BellRing className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
+          )}
+          {!isMobile && (
+            <>
+              <button className="icon-button" title="Create a multi-coin card" aria-label="Create a multi-coin card" onClick={openMultiCard}>
+                <Layers size={18} />
               </button>
+              <button className="action-button donate" title="Support the project with ETH" aria-label="Donate" onClick={() => setShowDonateModal(true)}>
+                <Heart size={16} /><span>Donate</span>
+              </button>
+            </>
+          )}
+          <ToolMenu label="More tools and community links" className="more-menu" closeOnSelect trigger={<Menu size={20} />}>
+            {isMobile && (
+              <>
+                {deferredPrompt && <button onClick={handleInstallClick}><Download />Install CryptoDUST</button>}
+                <button onClick={() => window.location.reload()}><RefreshCw />Refresh market data</button>
+                <button onClick={openMultiCard}><Layers />Create a multi-coin card</button>
+                <button onClick={() => setShowDonateModal(true)}><Heart />Donate</button>
+                <button onClick={() => setSelectedId('whales-on-pulse')}><img src="/wop.png" alt="" />Whales on Pulse</button>
+              </>
             )}
-            <button
-              onClick={() => setShowDonateModal(true)}
-              aria-label="Support the project"
-              className="m-chip w-8 h-8 flex items-center justify-center rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300"
-            >
-              <Heart className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => window.location.reload()}
-              aria-label="Refresh market data"
-              className="m-chip w-8 h-8 flex items-center justify-center rounded-xl border border-white/10 text-white/70"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-            </button>
-          </div>
+            <div className="popover-title">Community</div>
+            {EXTERNAL_LINKS.map(link => (
+              <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer">
+                <img src={link.img} alt="" />{link.label}<ArrowUpRight className="ml-auto opacity-60" />
+              </a>
+            ))}
+          </ToolMenu>
         </div>
       </header>
 
-      {/* Global Market Stats - Premium cards (hidden on mobile to give maximum space to the planets) */}
-      <div className="tv-hide border-b border-white/[0.06] bg-[#0a0a12]/70 backdrop-blur-md flex-shrink-0 hidden md:block">
-        <div className="w-full px-4 lg:px-5 py-3">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-sm">
-            {[
-              {
-                label: 'TOTAL MARKET CAP',
-                value: `$${(marketStats.cap / 1e12).toFixed(2)}T`,
-                icon: Coins,
-                tint: 'text-emerald-400',
-                chip: 'bg-emerald-500/10 ring-emerald-400/25',
-                glow: 'hover:shadow-[0_0_24px_-8px_rgba(52,211,153,0.35)] hover:border-emerald-400/25',
-                hint: 'Sum of the tracked coins',
-              },
-              {
-                label: '24H VOLUME',
-                value: `$${(marketStats.vol / 1e9).toFixed(1)}B`,
-                icon: BarChart3,
-                tint: 'text-sky-400',
-                chip: 'bg-sky-500/10 ring-sky-400/25',
-                glow: 'hover:shadow-[0_0_24px_-8px_rgba(56,189,248,0.35)] hover:border-sky-400/25',
-                hint: 'Traded in the last 24 hours',
-              },
-              {
-                label: 'BTC DOMINANCE',
-                value: marketStats.dominance != null ? `${marketStats.dominance.toFixed(1)}%` : '',
-                icon: Bitcoin,
-                tint: 'text-amber-400',
-                chip: 'bg-amber-500/10 ring-amber-400/25',
-                glow: 'hover:shadow-[0_0_24px_-8px_rgba(251,191,36,0.35)] hover:border-amber-400/25',
-                hint: 'BTC share of the tracked market cap',
-              },
-              {
-                label: 'COINS VISIBLE',
-                value: `${filteredTokens.length}`,
-                suffix: `/ ${tokens.length}`,
-                icon: Layers,
-                tint: 'text-violet-400',
-                chip: 'bg-violet-500/10 ring-violet-400/25',
-                glow: 'hover:shadow-[0_0_24px_-8px_rgba(167,139,250,0.35)] hover:border-violet-400/25',
-                hint: 'Matching the active filter and search',
-              },
-            ].map((stat) => (
-              <div
-                key={stat.label}
-                className={`stat-card rounded-2xl px-4 py-2.5 flex items-center gap-3 ${stat.glow}`}
-                title={stat.hint}
+      {!isMobile && marketSummary}
+
+      {/* The toolbar and page strip collapse together while keeping the main actions available. */}
+      {!isMobile && pagesPanelExpanded && (
+        <div className="view-toolbar tv-hide">
+          <div className="view-options" role="group" aria-label="Planet view">
+            {VIEWS.map(({ key, label, size, top, hint, icon: Icon }) => (
+              <button
+                key={key}
+                onClick={() => { setSizeMetric(size); setTopLabel(top) }}
+                title={hint}
+                aria-label={label}
+                aria-pressed={activeView === key}
               >
-                <span className={`flex items-center justify-center w-8 h-8 rounded-xl ring-1 flex-shrink-0 ${stat.chip}`}>
-                  <stat.icon className={`w-4 h-4 ${stat.tint}`} />
-                </span>
-                <div className="min-w-0">
-                  <div className="text-[#6b7280] text-[10px] font-medium tracking-[0.8px] mb-0.5 truncate">
-                    {stat.label}
-                  </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-semibold tabular-nums text-[21px] tracking-[-0.5px] leading-none">
-                      {isLoading && !tokens.length ? '…' : stat.value}
-                    </span>
-                    {stat.suffix && (
-                      <span className="text-[#6b7280] text-xs tabular-nums">{stat.suffix}</span>
-                    )}
-                  </div>
-                </div>
-              </div>
+                <Icon size={15} /><span>{label}</span>
+              </button>
             ))}
+            <ToolMenu
+              label="Custom planet view"
+              className={activeView === 'custom' ? 'custom-view active' : 'custom-view'}
+              trigger={<><SlidersHorizontal size={14} /><span>Custom</span><ChevronDown size={13} /></>}
+            >
+              <div className="popover-title">Planet size</div>
+              <div className="option-grid">
+                {(['change_24h', 'market_cap', 'volume', 'price', 'liquidity', 'ath'] as const).map(metric => (
+                  <button key={metric} onClick={() => setSizeMetric(metric)} aria-pressed={sizeMetric === metric}>
+                    {metric === 'change_24h' ? '24h %' : metric === 'market_cap' ? 'Market cap' : metric === 'ath' ? 'ATH' : metric.charAt(0).toUpperCase() + metric.slice(1)}
+                  </button>
+                ))}
+              </div>
+              <div className="popover-title">Top label</div>
+              <div className="option-grid">
+                {(['price', 'change_24h'] as const).map(label => (
+                  <button key={label} onClick={() => setTopLabel(label)} aria-pressed={topLabel === label}>
+                    {label === 'price' ? 'Price' : '24h %'}
+                  </button>
+                ))}
+              </div>
+            </ToolMenu>
           </div>
-        </div>
-      </div>
 
-      {/* Controls (Size by + TOP + Highlight + Pause + Quick Filters + Whales button).
-          Hidden on mobile. On desktop: visibility is tied to the minimizable pages tabs panel state.
-          When you minimize the pages panel (center arrow), these controls also hide to give maximum planet surface. */}
-      {pagesPanelExpanded && (
-        <div className="tv-hide relative z-[55] border-b border-white/[0.08] bg-white/[0.035] backdrop-blur-xl flex-shrink-0 hidden md:block">
-          <div className="w-full px-4 lg:px-5 py-3 flex items-center gap-x-2.5 gap-y-2.5 flex-wrap">
-            {/* One 34px control height and one radius across the whole band — the pieces
-                used to range from py-1 to py-2 with rounded-2xl/3xl mixed together. */}
-            {/* Named views replace the old Size(6) + Label(2) control pair: users
-                pick an intent, not a metric combination. "Custom" reopens the raw
-                controls for power users. */}
-            <div className="seg">
-              <span className="seg-label">View</span>
-              {VIEWS.map(v => (
-                <button
-                  key={v.key}
-                  onClick={() => {
-                    setSizeMetric(v.size)
-                    setTopLabel(v.top)
-                    setShowViewCustom(false)
-                  }}
-                  title={v.hint}
-                  className={`seg-item ${activeView === v.key ? 'seg-item-on' : ''}`}
-                >
-                  {v.label}
-                </button>
-              ))}
-              <div className="relative">
-                <button
-                  onClick={() => { setShowViewCustom(s => !s); setShowSettings(false) }}
-                  className={`seg-item ${activeView === 'custom' ? 'seg-item-on' : ''}`}
-                  title="Pick size metric and planet label separately"
-                >
-                  Custom
-                </button>
-                {showViewCustom && (
-                  <>
-                    <div className="fixed inset-0 z-[48]" onClick={() => setShowViewCustom(false)} />
-                    <div className="popover left-1/2 -translate-x-1/2">
-                      <div className="popover-title">Planet size</div>
-                      <div className="flex flex-wrap gap-1 mb-3">
-                        {(['change_24h', 'market_cap', 'volume', 'price', 'liquidity', 'ath'] as const).map(m => (
-                          <button
-                            key={m}
-                            onClick={() => setSizeMetric(m)}
-                            className={`seg-item ${sizeMetric === m ? 'seg-item-on' : ''}`}
-                          >
-                            {m === 'change_24h' ? '24h %' : m === 'market_cap' ? 'Market cap' : m === 'ath' ? 'ATH' : m.charAt(0).toUpperCase() + m.slice(1)}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="popover-title">Top label</div>
-                      <div className="flex gap-1">
-                        {(['price', 'change_24h'] as const).map(m => (
-                          <button
-                            key={m}
-                            onClick={() => setTopLabel(m)}
-                            className={`seg-item ${topLabel === m ? 'seg-item-on' : ''}`}
-                          >
-                            {m === 'price' ? 'Price' : '24h %'}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Pause + Perf are set-and-forget — they live in a gear now */}
-            <div className="relative">
-              <button
-                onClick={() => { setShowSettings(s => !s); setShowViewCustom(false) }}
-                className={`ctl px-2.5 ${
-                  showSettings || physicsPaused || performanceMode
-                    ? 'bg-white/10 text-white border-white/20'
-                    : 'bg-white/[0.04] text-white/70 border-white/10 hover:bg-white/10 hover:text-white'
-                }`}
-                title="Settings — physics & performance"
-                aria-label="Settings"
-              >
-                <Gauge className="w-4 h-4" />
+          <span className="toolbar-divider" />
+          <MarketFilters active={activePreset} onChange={key => setActivePreset(activePreset === key ? null : key)} />
+          <div className="view-actions">
+            <button
+              className="action-button whales"
+              onClick={() => setSelectedId('whales-on-pulse')}
+              aria-label="Whales on Pulse"
+              title="Whales on Pulse — whale & dry powder leaderboard"
+            >
+              <img src="/wop.png" alt="" /><span>Whales on Pulse</span>
+            </button>
+            <ToolMenu label="Settings" className={performanceMode || physicsPaused ? 'settings active' : 'settings'} trigger={<Settings2 size={18} />}>
+              <button onClick={() => setPhysicsPaused(!physicsPaused)} aria-pressed={physicsPaused}>
+                {physicsPaused ? <Play /> : <Pause />}
+                {physicsPaused ? 'Resume physics' : 'Pause physics'}
+                <kbd className="kbd ml-auto">Space</kbd>
               </button>
-              {showSettings && (
-                <>
-                  <div className="fixed inset-0 z-[48]" onClick={() => setShowSettings(false)} />
-                  <div className="popover left-0">
-                    <button
-                      onClick={() => setPhysicsPaused(!physicsPaused)}
-                      className={`ctl w-full justify-start mb-1.5 ${
-                        physicsPaused
-                          ? 'bg-red-500/10 text-red-400 border-red-500/30'
-                          : 'bg-white/[0.04] text-white/80 border-white/10 hover:bg-white/10'
-                      }`}
-                    >
-                      {physicsPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                      {physicsPaused ? 'Resume physics' : 'Pause physics'}
-                      <span className="kbd ml-auto">Space</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setPerformanceMode(prev => {
-                          const next = !prev
-                          try { localStorage.setItem('cryptodust_performance_mode', next ? '1' : '0') } catch { /* ignore */ }
-                          return next
-                        })
-                      }}
-                      className={`ctl w-full justify-start ${
-                        performanceMode
-                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
-                          : 'bg-white/[0.04] text-white/80 border-white/10 hover:bg-white/10'
-                      }`}
-                    >
-                      <Gauge className="w-3.5 h-3.5" />
-                      {performanceMode ? 'Performance mode on' : 'Performance mode'}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className="w-px h-6 bg-white/[0.08]" />
-
-            {/* Filters sit on the same line now instead of a second stacked row */}
-            {[
-              { label: 'Gainers', key: 'gainers' },
-              { label: 'Losers', key: 'losers' },
-              { label: 'Volume', key: 'volume' },
-              { label: 'Favorites', key: 'favorites' },
-            ].map(f => (
               <button
-                key={f.key}
-                onClick={() => setActivePreset(activePreset === f.key ? null : f.key)}
-                className={`filter-chip ctl ${
-                  activePreset === f.key
-                    ? 'chip-on'
-                    : 'bg-white/[0.04] border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
-                }`}
+                onClick={() => {
+                  setPerformanceMode(prev => {
+                    const next = !prev
+                    try { localStorage.setItem('cryptodust_performance_mode', next ? '1' : '0') } catch { /* ignore */ }
+                    return next
+                  })
+                }}
+                aria-pressed={performanceMode}
               >
-                {f.label}
+                <Gauge />
+                {performanceMode ? 'Performance mode on' : 'Performance mode'}
               </button>
-            ))}
-
-            {activePreset && (
-              <button
-                onClick={() => setActivePreset(null)}
-                className="ctl bg-transparent border-transparent text-[#6b7280] hover:text-white px-2"
-                title="Clear filter"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-
-            <div className="ml-auto flex items-center gap-x-2.5">
-              {portfolioValue > 0 && (
-                <div
-                  className="ctl bg-emerald-500/10 border-emerald-500/30 text-emerald-400 tabular-nums font-semibold cursor-default"
-                  title="Total value of your holdings in Favorites (enter amounts in the Details panel)"
-                >
-                  <span className="text-[9px] tracking-[1px] text-emerald-400/60 font-medium">PORTFOLIO</span>
-                  ${portfolioValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-              )}
-
-              <button
-                onClick={() => setSelectedId('whales-on-pulse')}
-                className="glow-special group flex items-center gap-2 h-[34px] pl-1 pr-3.5 rounded-2xl border bg-violet-500/[0.08] hover:bg-violet-500/15 transition-colors flex-shrink-0"
-                title="Whales on Pulse — whale & dry powder leaderboard"
-              >
-                <span className="w-[26px] h-[26px] rounded-full bg-sky-300 overflow-hidden flex-shrink-0 ring-1 ring-white/20">
-                  <img src="/wop.png" alt="" className="w-full h-full object-contain scale-95" />
-                </span>
-                <span className="text-[13px] font-semibold tracking-tight text-violet-100 whitespace-nowrap">
-                  Whales on Pulse
-                </span>
-              </button>
-            </div>
+            </ToolMenu>
           </div>
         </div>
       )}
@@ -1412,16 +1044,15 @@ export default function App() {
             sizeMetric={sizeMetric}
             topLabel={topLabel}
             paused={physicsPaused}
-            onTogglePaused={() => setPhysicsPaused(!physicsPaused)}
             planetScale={planetScale}
             isMobile={isMobile}
-              topOffset={desktopTopOffset}
+            topOffset={desktopTopOffset}
             performanceMode={performanceMode}
             marketTableOpen={isMarketOpen}
             emptyMessage={
               showTabLoader
                 ? null // the TabLoading below is the explanation
-                : isLoading
+                : waitingForCoins
                   ? 'Loading coins from CoinGecko…'
                   : 'No coins match the current filters'
             }
@@ -1431,318 +1062,97 @@ export default function App() {
             reader can still move to another tab while this one is building. */}
         {!isMobile && showTabLoader && <TabLoading label={activePageDef.label} />}
 
-        {/* Desktop-only collapsible Pages/Tabs panel (absolute overlay on viz for max planet space).
-            Left-aligned tabs (old position) + centered ▲/▼ arrow to toggle.
-            When minimized: thin bar + larger canvas area for planets.
-            When expanding: planets in the way get pushed down via topOffset in physics.
-            This state also controls visibility of the upper "Size by" + Quick Filters bar. */}
         {!isMobile && (
-          <div className="tv-hide absolute top-0 left-0 right-0 z-[45] pointer-events-auto select-none">
-            {pagesPanelExpanded ? (
-              // Expanded: tabs row (left aligned) with page selectors + centered collapse arrow
-              <div className="relative flex items-center justify-start gap-x-1.5 bg-[#0f0f17]/90 backdrop-blur-xl border-b border-white/[0.07] px-4 py-2">
-                {pageDefs.map((def, index) => {
-                  const isGalaxy = !!def.key
-                  const isActive = safePage === index
-                  return (
-                    <button
-                      key={def.key || def.label}
-                      onClick={() => setCurrentPage(index)}
-                      className={`text-[11px] h-[26px] px-3 rounded-xl border whitespace-nowrap tabular-nums transition-colors ${isGalaxy ? 'min-w-[76px] font-semibold' : 'min-w-[62px]'} ${
-                        isActive
-                          ? 'bg-[#67f6ff] text-black border-[#67f6ff] font-semibold'
-                          : 'bg-white/[0.04] border-white/10 text-white/60 hover:text-white hover:bg-white/10'
-                      } ${def.key === 'pulsechain' && !isActive ? 'glow-special' : ''} ${isGalaxy && def.key !== 'pulsechain' && !isActive ? 'border-violet-400/30 text-violet-200/70' : ''} ${def.pending && !isActive ? 'tab-pending' : ''}`}
-                      title={def.pending ? `${def.label} is still being built` : undefined}
-                    >
-                      {def.label}
-                    </button>
-                  )
-                })}
-
-                {/* Collapse handle — was a bare "▲" glyph in a circle */}
-                <button
-                  onClick={() => setPagesPanelExpanded(false)}
-                  className="collapse-handle"
-                  title="Hide the toolbar for more planet space"
-                  aria-label="Hide the toolbar"
-                >
-                  <span className="collapse-grip" />
-                </button>
-                {/* The active chain tab's ledger, at the end of the row so it
-                    reads as a footnote to the tabs rather than as another tab. */}
-                <TabLedger section={activeSection} bridge={hexBridge} className="ml-auto pr-8" />
-              </div>
-            ) : (
-              // Minimized: thin bar so planets have maximum surface. Click anywhere to reopen.
-              <div
-                className="group h-[8px] bg-[#0f0f17]/70 border-b border-white/[0.06] cursor-pointer hover:bg-[#0f0f17] transition-colors"
-                onClick={() => setPagesPanelExpanded(true)}
-                title="Show the toolbar"
-              >
-                <button
-                  onClick={(e) => { e.stopPropagation(); setPagesPanelExpanded(true) }}
-                  className="collapse-handle collapse-handle-down"
-                  aria-label="Show the toolbar"
-                >
-                  <span className="collapse-grip" />
-                </button>
-              </div>
+          <div ref={pagesRef} className={`desktop-pages tv-hide ${pagesPanelExpanded ? '' : 'collapsed'}`}>
+            {pagesPanelExpanded && (
+              <>
+                <MarketTabs pages={pageDefs} current={safePage} onChange={setCurrentPage} global={isGlobalScope} />
+                {isGlobalScope ? (
+                  <span className="scope-label">All pages · {currentPageTokens.length} results</span>
+                ) : (
+                  <TabLedger section={activeSection} bridge={hexBridge} className="desktop-ledger custom-scrollbar" />
+                )}
+              </>
             )}
+            <button
+              onClick={() => setPagesPanelExpanded(value => !value)}
+              className="collapse-toolbar"
+              title={pagesPanelExpanded ? 'Hide the toolbar for more planet space' : 'Show the toolbar'}
+              aria-label={pagesPanelExpanded ? 'Hide the toolbar' : 'Show the toolbar'}
+              aria-expanded={pagesPanelExpanded}
+            >
+              {pagesPanelExpanded ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
+            </button>
           </div>
         )}
 
-        {/* Mobile: Simple list view instead of planets (due to touch issues) */}
         {isMobile && (
-          <div className="h-full overflow-auto px-3 pt-2 pb-20 text-sm custom-scrollbar">
-            {/* Row 1 — navigation. Galaxies FIRST so PulseChain/Base/Solana/BNB are
-                visible without scrolling; the five top-500 slices collapse into
-                small numbered pills after them. */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-2.5 hide-scrollbar scroll-fade-x">
-              <div className="mseg mseg-violet">
-                {pageDefs.filter(d => d.key).map(def => {
-                  const index = pageDefs.indexOf(def)
-                  return (
-                    <button
-                      key={def.key}
-                      onClick={() => setCurrentPage(index)}
-                      className={`mseg-item font-semibold ${safePage === index ? 'mseg-item-on' : ''} ${def.pending && safePage !== index ? 'tab-pending' : ''}`}
-                    >
-                      {def.label}
-                    </button>
-                  )
-                })}
-              </div>
-
-              <div className="mseg">
-                {pageDefs.filter(d => !d.key).map((def, i) => {
-                  const index = pageDefs.indexOf(def)
-                  return (
-                    <button
-                      key={def.label}
-                      onClick={() => setCurrentPage(index)}
-                      title={def.label}
-                      className={`mseg-item tabular-nums ${safePage === index ? 'mseg-item-on' : ''}`}
-                    >
-                      {i + 1}
-                    </button>
-                  )
-                })}
-              </div>
+          <div className="mobile-market custom-scrollbar">
+            {marketSummary}
+            <div className="mobile-search">
+              <MarketSearch value={searchTerm} onSearch={searchMarket} />
+              {highlightButton}
             </div>
+            <MarketTabs pages={pageDefs} current={safePage} onChange={setCurrentPage} global={isGlobalScope} mobile />
+            <MarketFilters active={activePreset} onChange={setActivePreset} />
 
-            {/* Row 2 — filters, compact, with Whales + partners as icon buttons */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-3 hide-scrollbar scroll-fade-x">
-              <div className="mseg">
-              {[
-                { label: 'All', key: null },
-                { label: 'Gainers', key: 'gainers' },
-                { label: 'Losers', key: 'losers' },
-                { label: 'Volume', key: 'volume' },
-                { label: '★ Favs', key: 'favorites' },
-              ].map(f => (
-                <button
-                  key={f.label}
-                  onClick={() => setActivePreset(f.key)}
-                  className={`mseg-item ${activePreset === f.key ? 'mseg-item-on' : ''}`}
-                >
-                  {f.label}
-                </button>
-              ))}
-              </div>
-
-              <button
-                onClick={highlightBigMovers}
-                aria-label="Highlight big movers"
-                className={`m-chip w-8 h-8 rounded-2xl border flex-shrink-0 flex items-center justify-center ${
-                  highlightUntil > Date.now()
-                    ? 'bg-gradient-to-r from-orange-500 to-red-500 text-white border-orange-400'
-                    : 'bg-orange-500/10 border-orange-500/25 text-orange-300'
-                }`}
-              >
-                <Zap className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                onClick={() => setSelectedId('whales-on-pulse')}
-                aria-label="Whales on Pulse"
-                className="glow-special m-chip m-chip-galaxy w-8 h-8 rounded-2xl border border-white/10 flex-shrink-0 flex items-center justify-center"
-              >
-                <img src="/wop.png" alt="" className="w-5 h-5 object-contain rounded-full" />
-              </button>
-
-              <div className="w-px h-5 bg-white/10 flex-shrink-0 mx-0.5" />
-
-              {/* Partners: logo-only circles — a whole row of text pills collapsed */}
-              {EXTERNAL_LINKS.map(link => (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={link.label}
-                  className="m-chip w-8 h-8 rounded-full border border-white/10 flex-shrink-0 flex items-center justify-center p-1.5"
-                >
-                  <img src={link.img} alt="" className="h-full w-full object-contain" />
-                </a>
-              ))}
-            </div>
-
-            {/* Mobile Search - full width, touch friendly, themed */}
-            <div className="sticky top-0 z-10 bg-[#0a0a12]/85 backdrop-blur-md py-1 -mx-3 px-3">
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="Search coins..."
-                  value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value)
-                    setCurrentPage(0)
-                  }}
-                  className="w-full bg-[#0b0b12] border border-[#25252f] rounded-2xl pl-10 pr-10 py-3 text-sm focus:outline-none focus:border-[#67f6ff] focus:bg-[#111118] transition-all placeholder:text-[#6b7280]"
-                />
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6b7280]" />
-                {searchTerm && (
-                  <button
-                    onClick={() => {
-                      setSearchTerm('')
-                      setCurrentPage(0)
-                    }}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#6b7280] active:text-white text-lg leading-none"
-                    aria-label="Clear search"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-              {searchTerm && (
-                <div className="mt-1.5 text-[10px] text-[#9ca3af] flex items-center justify-between">
-                  <span>{filteredTokens.length} results</span>
-                  <button
-                    onClick={() => {
-                      setSearchTerm('')
-                      setCurrentPage(0)
-                    }}
-                    className="text-[#67f6ff] active:underline"
-                  >
-                    Clear
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* (Pages row removed — navigation lives in Row 1 above the search now) */}
-
-            {/* Portfolio value — moved ABOVE the list. It used to render after ~100 rows,
-                so on mobile you had to scroll to the bottom to ever see it. */}
-            {portfolioValue > 0 && (
-              <div className="mb-3 flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
-                <span className="text-[10px] tracking-[1px] text-emerald-400/80 font-medium">PORTFOLIO</span>
-                <span className="text-base font-semibold tabular-nums text-emerald-400">
-                  ${portfolioValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
-              </div>
+            {portfolio}
+            {isGlobalScope ? (
+              <div className="scope-label">{currentPageTokens.length} results across all pages</div>
+            ) : (
+              <TabLedger section={activeSection} bridge={hexBridge} className="mobile-ledger flex-wrap gap-y-1" />
             )}
 
-            {/* The active chain tab's ledger — what this cycle checked,
-                corrected, withheld and filtered — above the rows it explains. */}
-            {/* Wraps rather than scrolls: at 375px the bridge figure sat off the
-                right edge with nothing to say it was there. */}
-            <TabLedger section={activeSection} bridge={hexBridge} className="mb-2 px-1 flex-wrap gap-y-1" />
-
-            {/* Mobile List */}
-            <div className="space-y-1.5">
-              {currentPageTokens.map((coin, idx) => {
-                const change = coin.price_change_percentage_24h || 0;
-                const isBigMover = Math.abs(change) > 6;
-                const isHighlightActive = highlightUntil > Date.now();
-                const isExtremeGainer = change > 60;
-                const isFav = favorites.includes(coin.id);
-                const isSelected = selectedId === coin.id;
-
-                let highlightClass = '';
-
-                if (isHighlightActive && isBigMover) {
-                  highlightClass = change > 0
-                    ? 'bg-emerald-500/15 border-emerald-500/40'
-                    : 'bg-red-500/15 border-red-500/40';
-                }
-
+            <div className="coin-list">
+              <div className="coin-columns" aria-hidden>
+                <span>#</span><span>Coin</span><span>Price</span><span>24h</span>
+              </div>
+              {currentPageTokens.map((coin, index) => {
+                const change = coin.price_change_percentage_24h || 0
+                const rising = change >= 0
+                const highlight = highlightUntil > Date.now() && Math.abs(change) > 6
+                const valuation = valuationFor(coin)
+                const favorite = favorites.includes(coin.id)
                 return (
-                  <div
+                  <button
                     key={coin.id}
+                    className={`coin-row ${rising ? 'rising' : 'falling'} ${highlight ? 'highlight' : ''} ${change > 60 ? 'extreme' : ''}`}
                     onClick={() => handleSelect(coin.id)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-2xl border transition-colors active:bg-white/10 ${
-                      highlightClass
-                        ? highlightClass
-                        : isSelected
-                          ? 'bg-[#67f6ff]/10 border-[#67f6ff]'
-                          : 'bg-white/[0.04] border-white/[0.08]'
-                    } ${isExtremeGainer
-                        ? 'shadow-[0_0_14px_-2px_rgba(74,222,128,0.55)] border-emerald-400/70'
-                        : change >= 0 ? 'row-edge-up' : 'row-edge-down'}`}
+                    aria-expanded={selectedId === coin.id}
                   >
-                    <span className="w-5 text-[10px] tabular-nums text-[#6b7280] flex-shrink-0 text-right">
-                      {(isGlobalScope ? 0 : activePageDef.start) + idx + 1}
-                    </span>
-
-                    {coin.image ? (
-                      <img
-                        src={coin.image}
-                        alt=""
-                        loading="lazy"
-                        className="w-9 h-9 rounded-full flex-shrink-0 ring-1 ring-white/10"
-                      />
-                    ) : (
-                      <div className="w-9 h-9 rounded-full flex-shrink-0 bg-white/5 ring-1 ring-white/10" />
-                    )}
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-semibold tracking-tight">{coin.symbol}</span>
-                        {isFav && <span className="text-amber-400 text-xs leading-none">★</span>}
-                      </div>
-                      <div className="text-[11px] text-[#9ca3af] truncate">{coin.name}</div>
-                    </div>
-
-                    <div className="text-right flex-shrink-0">
-                      <div className="font-semibold tabular-nums leading-tight">
-                        {formatPrice(coin.current_price)}
-                      </div>
-                      <div className="flex items-center justify-end gap-1.5 mt-0.5">
-                        {(() => {
-                          const v = valuationFor(coin)
-                          return (
-                            <span className={`text-[10px] tabular-nums ${v.tone}`}>
-                              {v.label && <span className="mr-1 opacity-70">{v.label}</span>}
-                              {v.value}
-                            </span>
-                          )
-                        })()}
-                        <span
-                          className={`text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-md ${
-                            change >= 0
-                              ? 'text-emerald-400 bg-emerald-500/10'
-                              : 'text-red-400 bg-red-500/10'
-                          }`}
-                        >
-                          {change > 0 ? '+' : ''}{change.toFixed(1)}%
+                    <span className="coin-rank">{(isGlobalScope ? 0 : activePageDef.start) + index + 1}</span>
+                    <span className="coin-identity">
+                      {coin.image ? (
+                        <img src={coin.image} alt="" loading="lazy" />
+                      ) : (
+                        <span className="coin-placeholder">{coin.symbol.slice(0, 1)}</span>
+                      )}
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-1">
+                          <strong className="truncate">{coin.symbol}</strong>
+                          {favorite && <Star aria-label="Favorite" size={12} fill="currentColor" className="text-amber-400 shrink-0" />}
                         </span>
-                      </div>
-                    </div>
-                  </div>
-                );
+                        <small className="block truncate">{coin.name}</small>
+                      </span>
+                    </span>
+                    <span className="coin-price">
+                      <strong>{formatPrice(coin.current_price)}</strong>
+                      <small data-valuation={valuation.label}>{valuation.label} {valuation.value}</small>
+                    </span>
+                    <span className="coin-change">
+                      {change > 0 ? '+' : ''}{change.toFixed(1)}%
+                    </span>
+                  </button>
+                )
               })}
             </div>
-
             {showTabLoader && <TabLoading label={activePageDef.label} compact />}
-
-            {currentPageTokens.length === 0 && !isLoading && !showTabLoader && (
-              <div className="text-center py-14 px-6">
-                <div className="text-[#6b7280] text-sm mb-1">No coins match your filters</div>
+            {currentPageTokens.length === 0 && !waitingForCoins && !showTabLoader && (
+              <div className="text-center py-10 px-6 text-sm text-slate-400">
+                {activePreset === 'favorites' && favorites.length === 0 ? 'Star a coin to see it here' : 'No coins match your filters'}
                 <button
-                  onClick={() => { setSearchTerm(''); setActivePreset(null); setCurrentPage(0) }}
-                  className="text-[#67f6ff] text-xs active:underline"
+                  onClick={() => { searchMarket(''); setActivePreset(null) }}
+                  className="block mx-auto py-3 text-[#67f6ff]"
                 >
                   Reset filters
                 </button>
@@ -1751,60 +1161,80 @@ export default function App() {
           </div>
         )}
 
-        {/* Old mobile floating buttons and duplicate chips removed - using integrated list view instead */}
-
-        {/* Mobile Bottom Sheet - Richer info panel (only shown in mobile list view) */}
+        {/* Mobile Bottom Sheet — Keep identification and close controls reachable while long coin details scroll. */}
         {isMobile && selectedCoin && (
-          <div
-            className={`sheet-in fixed bottom-0 left-0 right-0 z-[70] ${(selectedCoin.price_change_percentage_24h || 0) >= 0 ? 'panel-up' : 'panel-down'} rounded-t-3xl px-4 pt-3 pb-6`}
-            style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
+          <section
+            key={selectedCoin.id}
+            aria-label={`${selectedCoin.name} details`}
+            className="sheet-in fixed inset-x-0 bottom-0 z-[70] overflow-y-auto overscroll-contain scroll-pt-20 rounded-t-3xl border-t border-white/15 bg-[#0d111d] px-4 shadow-[0_-16px_50px_rgba(0,0,0,0.55)]"
+            style={{
+              maxHeight: 'calc(100dvh - env(safe-area-inset-top) - 16px)',
+              paddingBottom: 'max(16px, env(safe-area-inset-bottom))',
+              paddingLeft: 'max(16px, env(safe-area-inset-left))',
+              paddingRight: 'max(16px, env(safe-area-inset-right))',
+            }}
           >
-            {/* Grab handle — makes it read as a sheet */}
-            <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mb-3" />
-
-            {/* Header */}
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-3">
+            <div className="sticky top-0 z-10 -mx-4 mb-4 border-b border-white/10 bg-[#0d111d] px-4 pt-2 pb-3">
+              <div aria-hidden="true" className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-white/20" />
+              <div className="flex items-center gap-2">
                 {selectedCoin.image && (
-                  <div className={`planet-logo w-10 h-10 ${(selectedCoin.price_change_percentage_24h || 0) >= 0 ? 'up' : 'down'}`}>
+                  <div className={`planet-logo mr-1 h-10 w-10 ${(selectedCoin.price_change_percentage_24h || 0) >= 0 ? 'up' : 'down'}`}>
                     <img src={selectedCoin.image} alt="" />
                   </div>
                 )}
-                <div>
-                  <div className="font-semibold text-lg">{selectedCoin.symbol}</div>
-                  <div className="text-sm text-[#9ca3af]">{selectedCoin.name}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-lg font-semibold leading-tight tracking-tight">{selectedCoin.symbol}</div>
+                  <div className="truncate text-[13px] text-[#99a6bd]">{selectedCoin.name}</div>
                 </div>
-              </div>
-
-              <div className="flex items-center gap-2">
                 {!isWhales && (
                   <button
                     onClick={() => toggleFavorite(selectedCoin.id)}
-                    className="px-3 py-1 text-sm rounded-xl bg-white/5 active:bg-white/10"
+                    aria-pressed={favorites.includes(selectedCoin.id)}
+                    className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 text-xs font-medium text-[#c3cede] active:bg-white/10 aria-pressed:border-amber-400/25 aria-pressed:bg-amber-400/10 aria-pressed:text-amber-300"
                   >
-                    {favorites.includes(selectedCoin.id) ? '★ Favorited' : '☆ Favorite'}
+                    <Star className="h-[18px] w-[18px]" fill={favorites.includes(selectedCoin.id) ? 'currentColor' : 'none'} aria-hidden="true" />
+                    <span className="sr-only min-[400px]:not-sr-only">{favorites.includes(selectedCoin.id) ? 'Favorited' : 'Favorite'}</span>
                   </button>
                 )}
                 <button
                   onClick={() => setSelectedId(null)}
                   aria-label="Close"
-                  className="w-8 h-8 flex items-center justify-center rounded-xl bg-white/5 active:bg-white/10 text-white/70"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/85 active:bg-white/10"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="h-5 w-5" />
                 </button>
               </div>
             </div>
 
+            {!isWhales && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[28px] font-bold tabular-nums tracking-[-1px] leading-tight">
+                  {formatPrice(selectedCoin.current_price)}
+                </div>
+                <span
+                  className={`rounded-[10px] border px-2.5 py-1 text-[13px] font-semibold tabular-nums ${
+                    (selectedCoin.price_change_percentage_24h || 0) >= 0
+                      ? 'border-emerald-400/20 bg-emerald-400/10 text-emerald-300'
+                      : 'border-red-400/20 bg-red-400/10 text-red-300'
+                  }`}
+                >
+                  {(selectedCoin.price_change_percentage_24h || 0) >= 0 ? '\u25b2' : '\u25bc'} {Math.abs(selectedCoin.price_change_percentage_24h || 0).toFixed(2)}%
+                  <span className="ml-1.5 text-[10px] font-medium">24H</span>
+                </span>
+              </div>
+            )}
+
             {/* Card publishing row — its own line so it never crowds the coin name */}
             {!isWhales && (
-              <div className="flex items-center gap-1.5 mb-3">
-                <span className="text-[9px] tracking-[1.2px] text-[#6b7280] font-semibold mr-0.5">CARD</span>
-                <div className="flex rounded-lg overflow-hidden border border-white/15 flex-shrink-0">
+              <div className="mb-4 flex items-center gap-1.5">
+                <span className="sr-only mr-0.5 text-[10px] font-semibold tracking-widest text-[#99a6bd] min-[380px]:not-sr-only">CARD</span>
+                <div className="flex shrink-0 rounded-xl bg-white/5 ring-1 ring-inset ring-white/10">
                   {(['24h', '30d'] as CardPeriod[]).map(pd => (
                     <button
                       key={pd}
                       onClick={() => pickCardPeriod(pd)}
-                      className={`px-2 h-8 text-[9px] font-bold ${cardPeriod === pd ? 'bg-[#67f6ff] text-black' : 'bg-white/[0.05] text-white/60'}`}
+                      aria-pressed={cardPeriod === pd}
+                      className={`h-11 w-11 rounded-xl text-[11px] font-semibold ${cardPeriod === pd ? 'bg-[#67f6ff] text-[#0d111d]' : 'text-[#c3cede]'}`}
                     >
                       {pd === '24h' ? '24H' : '30D'}
                     </button>
@@ -1813,82 +1243,66 @@ export default function App() {
                 <button
                   onClick={async () => shareCoinCard(await withHistory(selectedCoin), cardPeriod)}
                   aria-label="Share this coin"
-                  className="m-chip flex-1 h-8 flex items-center justify-center gap-1.5 rounded-xl border border-[#67f6ff]/25 text-[#67f6ff] text-[11px] font-semibold"
+                  className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#67f6ff]/25 bg-[#67f6ff]/10 text-xs font-semibold text-[#67f6ff] active:bg-[#67f6ff]/20"
                 >
-                  <Share2 className="w-3.5 h-3.5" /> Share
+                  <Share2 className="w-4 h-4" /> Share
                 </button>
                 <button
                   onClick={copyCard}
                   aria-label="Copy the card image"
-                  className="m-chip w-8 h-8 flex items-center justify-center rounded-xl border border-white/15 text-white/80"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/85 active:bg-white/10"
                 >
                   <Copy className="w-4 h-4" />
                 </button>
                 <button
                   onClick={async () => downloadCoinCard(await withHistory(selectedCoin), cardPeriod)}
                   aria-label="Download the card"
-                  className="m-chip w-8 h-8 flex items-center justify-center rounded-xl border border-white/15 text-white/80"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/85 active:bg-white/10"
                 >
                   <Download className="w-4 h-4" />
                 </button>
               </div>
             )}
 
-            {/* Holdings input for favorited coins. Was nested inside the flex header above,
-                which made it a third row item instead of its own line. */}
             {!isWhales && favorites.includes(selectedCoin.id) && (
-              <div className="flex items-center gap-2 text-xs mb-3 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10">
-                <span className="text-[#6b7280] flex-shrink-0">My holdings</span>
+              <div className="mb-4 grid grid-cols-[auto_1fr_auto] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs">
+                <label htmlFor="mobile-holdings" className="text-[#99a6bd]">My holdings</label>
                 <input
+                  id="mobile-holdings"
+                  inputMode="decimal"
                   type="number"
                   step="any"
                   min="0"
                   placeholder="0"
-                  className="flex-1 min-w-0 bg-black/40 border border-white/15 rounded-lg px-2 py-1 text-right text-sm tabular-nums focus:outline-none focus:border-[#67f6ff]"
+                  className="h-11 min-w-0 rounded-lg border border-white/15 bg-black/30 px-2 text-right text-base tabular-nums focus:border-[#67f6ff] focus:outline-none"
                   value={holdings[selectedCoin.id] || ''}
                   onChange={(e) => {
                     const val = parseFloat(e.target.value)
                     updateHolding(selectedCoin.id, isFinite(val) ? val : 0)
                   }}
                 />
-                <span className="text-[#9ca3af] flex-shrink-0">{selectedCoin.symbol}</span>
+                <span className="max-w-[5rem] truncate text-[#99a6bd]">{selectedCoin.symbol}</span>
                 {holdings[selectedCoin.id] > 0 && selectedCoin.current_price && (
-                  <span className="text-emerald-400 text-[11px] font-semibold tabular-nums flex-shrink-0">
+                  <span className="col-span-3 text-right font-semibold tabular-nums text-emerald-400">
                     ${(holdings[selectedCoin.id] * selectedCoin.current_price).toFixed(2)}
                   </span>
                 )}
               </div>
             )}
 
-            {/* Price + 24h% (hidden for the special Whales on Pulse planet) */}
             {!isWhales && (
               <>
-                <div className="flex items-end justify-between mb-3">
-                  <div className="text-[26px] font-extrabold tabular-nums tracking-[-1px] leading-none">
-                    {formatPrice(selectedCoin.current_price)}
-                  </div>
-                  <span
-                    className={`text-[13px] font-bold tabular-nums px-2.5 py-1 rounded-[10px] text-[#04131a] ${
-                      (selectedCoin.price_change_percentage_24h || 0) >= 0
-                        ? 'bg-gradient-to-br from-emerald-400 to-emerald-500 shadow-[0_3px_12px_-3px_rgba(74,222,128,0.7)]'
-                        : 'bg-gradient-to-br from-red-400 to-red-500 shadow-[0_3px_12px_-3px_rgba(248,113,113,0.7)]'
-                    }`}
-                  >
-                    {(selectedCoin.price_change_percentage_24h || 0) >= 0 ? '\u25b2' : '\u25bc'} {Math.abs(selectedCoin.price_change_percentage_24h || 0).toFixed(2)}%
-                  </span>
-                </div>
-
                 {/* Momentum chips — same language as desktop */}
-                <div className="flex gap-1.5 mb-3">
+                <div className="mb-4 flex flex-wrap gap-1.5">
                   {([['1H', selectedCoin.price_change_percentage_1h], ['24H', selectedCoin.price_change_percentage_24h], ['7D', selectedCoin.price_change_percentage_7d], ['30D', selectedCoin.price_change_percentage_30d], ['1Y', selectedCoin.price_change_percentage_1y]] as Array<[string, number | undefined]>)
                     .filter(([, v]) => v !== undefined && v !== null)
                     .map(([label, v]) => {
                       const val = v as number
                       const hot = Math.abs(val) >= 10
                       return (
-                        <div key={label} className={`mo-chip ${hot ? (val >= 0 ? 'hot-up' : 'hot-down') : ''}`}>
-                          <div className="mo-t">{label}</div>
-                          <div className={`mo-v ${val >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                        <div key={label} className={`flex-auto rounded-[10px] border border-white/10 px-1 py-2 text-center ${hot ? (val >= 0 ? 'bg-emerald-400/10' : 'bg-red-400/10') : 'bg-white/[0.04]'}`}>
+                          <div className="mb-0.5 text-[10px] font-medium tracking-wide text-[#99a6bd]">{label}</div>
+                          <div className={`text-[11px] font-semibold tabular-nums min-[375px]:text-xs ${val >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                             {val >= 0 ? '+' : ''}{Math.abs(val) >= 100 ? Math.round(val) : val.toFixed(1)}%
                           </div>
                         </div>
@@ -1899,14 +1313,14 @@ export default function App() {
                 {/* Today's low-high position */}
                 {(selectedCoin.high_24h ?? 0) > (selectedCoin.low_24h ?? 0) && (selectedCoin.low_24h ?? 0) > 0 && (
                   <div className="mb-4">
-                    <div className="text-[9px] text-[#6b7280] tracking-[0.8px] mb-1.5">24H RANGE</div>
+                    <div className="mb-2 text-[10px] font-medium tracking-widest text-[#99a6bd]">24H RANGE</div>
                     <div className="meter-bar range">
                       <div
                         className="meter-dot"
                         style={{ left: `${Math.min(98, Math.max(2, ((selectedCoin.current_price - (selectedCoin.low_24h as number)) / ((selectedCoin.high_24h as number) - (selectedCoin.low_24h as number))) * 100))}%` }}
                       />
                     </div>
-                    <div className="flex justify-between text-[10px] text-[#9ca3af] mt-1.5 tabular-nums">
+                    <div className="flex justify-between text-[11px] text-[#99a6bd] mt-2 tabular-nums">
                       <span>L {formatPrice(selectedCoin.low_24h)}</span>
                       <span>H {formatPrice(selectedCoin.high_24h)}</span>
                     </div>
@@ -1919,14 +1333,14 @@ export default function App() {
                     look a coin up. */}
                 {(selectedCoin.ath ?? 0) > 0 && (
                   <div className="mb-4">
-                    <div className="flex justify-between text-[9px] text-[#6b7280] tracking-[0.8px] mb-1.5">
+                    <div className="flex justify-between mb-2 text-[10px] font-medium tracking-widest text-[#99a6bd]">
                       <span>FROM ATH</span>
                       <span className="tabular-nums">{(selectedCoin.ath_change_percentage ?? 0).toFixed(1)}%</span>
                     </div>
                     <div className="meter-bar track">
                       <div className="meter-fill" style={{ width: `${Math.min(100, Math.max(2, (selectedCoin.current_price / (selectedCoin.ath as number)) * 100))}%` }} />
                     </div>
-                    <div className="flex justify-between text-[10px] text-[#9ca3af] mt-1.5 tabular-nums">
+                    <div className="flex justify-between text-[11px] text-[#99a6bd] mt-2 tabular-nums">
                       <span>{formatPrice(selectedCoin.ath)} peak</span>
                       <span>{selectedCoin.ath_date ? new Date(selectedCoin.ath_date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : ''}</span>
                     </div>
@@ -1944,39 +1358,39 @@ export default function App() {
                 panel: real market cap when a source has one, honestly-labelled FDV
                 when only a fully diluted figure exists, DEX liquidity when known. */}
             {!isWhales && (
-              <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm mb-4">
+              <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-3 text-[13px] tabular-nums">
                 {(selectedCoin.market_cap ?? 0) > 0 ? (
-                  <div className="flex justify-between border-b border-white/10 pb-1">
-                    <span className="text-[#6b7280]">Market Cap</span>
-                    <span className="font-medium">{formatMarketValue(selectedCoin.market_cap)}</span>
+                  <div className="flex flex-col gap-1 border-b border-white/10 pb-2">
+                    <span className="text-[#99a6bd]">Market Cap</span>
+                    <span className="text-sm font-semibold">{formatMarketValue(selectedCoin.market_cap)}</span>
                   </div>
                 ) : (selectedCoin.fdv ?? 0) > 0 ? (
-                  <div className="flex justify-between border-b border-amber-500/20 pb-1">
+                  <div className="flex flex-col gap-1 border-b border-amber-500/20 pb-2">
                     <span className="text-amber-400/80">FDV</span>
-                    <span className="font-medium">{formatMarketValue(selectedCoin.fdv)}</span>
+                    <span className="text-sm font-semibold">{formatMarketValue(selectedCoin.fdv)}</span>
                   </div>
                 ) : (
-                  <div className="flex justify-between border-b border-white/10 pb-1">
-                    <span className="text-[#6b7280]">Market Cap</span>
-                    <span className="font-medium text-[#6b7280]"></span>
+                  <div className="flex flex-col gap-1 border-b border-white/10 pb-2">
+                    <span className="text-[#99a6bd]">Market Cap</span>
+                    <span className="font-medium text-[#99a6bd]"></span>
                   </div>
                 )}
-                <div className="flex justify-between border-b border-white/10 pb-1">
-                  <span className="text-[#6b7280]">24h Volume</span>
-                  <span className="font-medium">{formatMarketValue(selectedCoin.total_volume)}</span>
+                <div className="flex flex-col gap-1 border-b border-white/10 pb-2">
+                  <span className="text-[#99a6bd]">24h Volume</span>
+                  <span className="text-sm font-semibold">{formatMarketValue(selectedCoin.total_volume)}</span>
                 </div>
                 {(selectedCoin.liquidity ?? 0) > 0 && (
-                  <div className="flex justify-between border-b border-cyan-500/20 pb-1 col-span-2">
+                  <div className="col-span-2 flex flex-wrap justify-between gap-1 border-b border-cyan-500/20 pb-2">
                     <span className="text-[#67f6ff]/80">DEX Liquidity</span>
-                    <span className="font-medium">
+                    <span className="text-sm font-semibold">
                       {formatMarketValue(selectedCoin.liquidity)}
-                      <span className="ml-1.5 text-[9px] text-[#6b7280] uppercase">{selectedCoin.dexSource || 'dex'}</span>
+                      <span className="ml-1.5 text-[9px] text-[#99a6bd] uppercase">{selectedCoin.dexSource || 'dex'}</span>
                     </span>
                   </div>
                 )}
                 {selectedCoin.price_change_percentage_1h !== undefined && (
-                  <div className="flex justify-between border-b border-white/10 pb-1 col-span-2">
-                    <span className="text-[#6b7280]">1h Change</span>
+                  <div className="col-span-2 flex justify-between border-b border-white/10 pb-2">
+                    <span className="text-[#99a6bd]">1h Change</span>
                     <span className={`font-medium ${ (selectedCoin.price_change_percentage_1h || 0) >= 0 ? 'text-emerald-400' : 'text-red-400' }`}>
                       {(selectedCoin.price_change_percentage_1h || 0) > 0 ? '+' : ''}{(selectedCoin.price_change_percentage_1h || 0).toFixed(2)}%
                     </span>
@@ -1994,7 +1408,7 @@ export default function App() {
             )}
 
             {isWhales && (
-              <div className="text-sm text-[#9ca3af] mb-4">Featured PulseChain whale + dry powder tracker.</div>
+              <div className="text-sm text-[#99a6bd] mb-4">Featured PulseChain whale + dry powder tracker.</div>
             )}
 
             {/* Action Buttons */}
@@ -2006,43 +1420,46 @@ export default function App() {
                   href="https://whalesonpulse.com/?sort=change&dir=desc&chain=all"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-400 to-cyan-300 hover:from-sky-300 hover:to-cyan-200 text-black font-semibold text-center active:scale-[0.985] transition-all text-sm"
+                  className="w-full rounded-xl bg-[#67f6ff] px-2 py-3 text-center text-sm font-semibold text-[#0d111d] active:bg-cyan-300"
                 >
                   🌊 Open Whales on Pulse Leaderboard →
                 </a>
               ) : (
-                <div className="flex gap-2">
-                  <button 
+                <div className="grid grid-cols-1 gap-2 min-[365px]:grid-cols-2">
+                  <button
                     onClick={() => setShowRampModal(true)}
-                    className="flex-1 py-2.5 rounded-2xl bg-emerald-500 text-black font-semibold active:bg-emerald-400 text-sm"
+                    className="min-h-11 rounded-xl bg-emerald-400 px-1 py-2.5 text-[13px] font-semibold text-[#0d111d] active:bg-emerald-300"
                   >
                     Buy with RampNow
                   </button>
-                  <button 
+                  <button
                     onClick={() => {
                       const url = 'https://exchange.mercuryo.io/';
                       window.open(url, '_blank');
                     }}
-                    className="flex-1 py-2.5 rounded-2xl bg-blue-500 text-white font-semibold active:bg-blue-400 text-sm"
+                    className="min-h-11 rounded-xl bg-blue-600 px-1 py-2.5 text-[13px] font-semibold text-white active:bg-blue-500"
                   >
                     Buy with Mercuryo
                   </button>
                 </div>
               )}
-              <button 
+              <button
                 onClick={() => setSelectedId(null)}
-                className="w-full py-2.5 rounded-2xl bg-white/5 border border-white/10 active:bg-white/10 text-sm"
+                className="min-h-11 w-full rounded-xl border border-white/10 bg-white/5 text-sm font-medium active:bg-white/10"
               >
                 Close
               </button>
             </div>
-          </div>
+          </section>
         )}
 
         {/* Details Panel - Opens automatically when you select a planet.
             Hidden on mobile to not block the visualization. */}
-        {selectedCoin && (
-          <div className={`${(selectedCoin.price_change_percentage_24h || 0) >= 0 ? 'panel-up' : 'panel-down'} pop-in absolute top-4 right-4 z-50 w-[336px] rounded-3xl overflow-y-auto overflow-x-hidden max-h-[calc(100%-2rem)] custom-scrollbar hidden md:block backdrop-blur-2xl`}>
+        {!isMobile && selectedCoin && (
+          <div
+            className={`${(selectedCoin.price_change_percentage_24h || 0) >= 0 ? 'panel-up' : 'panel-down'} pop-in absolute right-4 z-50 w-[336px] overflow-y-auto overflow-x-hidden coin-panel custom-scrollbar hidden md:block backdrop-blur-2xl`}
+            style={{ top: desktopTopOffset + 12, maxHeight: `calc(100% - ${desktopTopOffset + 24}px)` }}
+          >
             <div
               className="relative px-5 pt-4 pb-4 border-b border-white/[0.07] overflow-hidden"
               style={{ background: `radial-gradient(340px 160px at 80% -30%, ${(selectedCoin.price_change_percentage_24h || 0) >= 0 ? 'rgba(74,222,128,0.15)' : 'rgba(248,113,113,0.13)'}, transparent 70%)` }}
@@ -2056,10 +1473,10 @@ export default function App() {
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-xl tracking-tight">{selectedCoin.symbol}</span>
+                    <span className="font-semibold text-xl tracking-tight truncate" title={selectedCoin.symbol}>{selectedCoin.symbol}</span>
                     {/* Skip the chain badge when it just repeats the coin name (BTC → "Bitcoin") */}
                     {!isWhales && getBlockchain(selectedCoin).toLowerCase() !== selectedCoin.name.toLowerCase() && (
-                      <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-white/[0.08] border border-white/10 text-[#9ca3af] font-medium">
+                      <span className="shrink-0 text-[9px] px-1.5 py-0.5 rounded-md bg-white/[0.08] border border-white/10 text-[#9ca3af] font-medium">
                         {getBlockchain(selectedCoin)}
                       </span>
                     )}
@@ -2362,175 +1779,222 @@ export default function App() {
         )}
       </div>
 
-      {/* Mobile info panel moved inside visualization as absolute overlay — prevents canvas resize when opening, which was causing planets to "disappear" to the right/bottom */}
-
-      {/* Bottom Market Tab — very thin & minimal on mobile to maximize planet space */}
-      {/* Padded for the home indicator. With viewport-fit=cover the shell's
-          100dvh now genuinely reaches the bottom edge of the screen, so this
-          bar would otherwise sit underneath it. */}
-      <div
-        className="tv-hide border-t border-[#25252f] bg-[#111118]/95 backdrop-blur-xl flex-shrink-0 z-40"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-      >
+      <footer className="market-footer tv-hide">
         <button
+          className="table-toggle"
           onClick={() => setIsMarketOpen(!isMarketOpen)}
-          className={`w-full flex items-center justify-between px-3 md:px-5 py-1.5 md:py-3 text-[10px] md:text-sm font-medium transition-all active:bg-white/10 ${isMarketOpen ? 'bg-white/5' : 'hover:bg-white/5'}`}
+          aria-expanded={isMarketOpen}
+          aria-controls={isMarketOpen ? 'market-table-drawer' : undefined}
         >
-          <div className="flex items-center gap-x-2 md:gap-x-2.5">
-            <Layers className="w-3.5 h-3.5 md:w-4 md:h-4 text-[#67f6ff]" />
-            <span className="font-semibold tracking-[-0.3px] text-[11px] md:text-sm">Market table</span>
-            <span className="text-[#9ca3af] text-[9px] md:text-[10px] px-1.5 md:px-2 py-0.5 rounded-full bg-white/5 border border-white/10 tabular-nums">
-              {filteredTokens.length}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-x-2 text-[#6b7280] text-[10px]">
-            <span className="hidden sm:inline tabular-nums">
-              Page {currentPage + 1} / {totalPages}
-            </span>
-            <span className={`transition-transform duration-200 inline-block ${isMarketOpen ? 'rotate-180' : ''}`}>▼</span>
-          </div>
+          <Table2 size={17} />
+          Market table
+          <span>{currentPageTokens.length}</span>
+          <ChevronUp size={15} />
         </button>
-      </div>
+        <MoveBalance coins={currentPageTokens} />
 
-      {/* Slide-up Market Drawer (replaces both old fixed table + right details panel) */}
+        {!isMobile && (
+          <>
+            {portfolio || (
+              <div className="shortcut-strip">
+                <MousePointer2 size={13} />Drag to fling
+                <kbd className="kbd">← →</kbd> Select
+                <kbd className="kbd">H</kbd> Highlight
+                <kbd className="kbd">F</kbd> Favorites
+                <kbd className="kbd">Esc</kbd> Deselect
+              </div>
+            )}
+            <div className="canvas-actions">
+              <button
+                onClick={() => setPhysicsPaused(!physicsPaused)}
+                className="pause-button"
+                aria-pressed={physicsPaused}
+                title="Pause or resume the physics simulation (Space)"
+              >
+                {physicsPaused ? <Play size={15} /> : <Pause size={15} />}
+                {physicsPaused ? 'Resume' : 'Pause'}
+                <kbd className="kbd">Space</kbd>
+              </button>
+              <span className="toolbar-divider" />
+              <button
+                onClick={enterTvMode}
+                className="icon-button"
+                title="TV mode — fullscreen ambient view, pages rotate every 45s (Esc to exit)"
+                aria-label="Enter TV mode"
+              >
+                <Tv size={17} />
+              </button>
+              <button
+                onClick={() => {
+                  const canvas = compositeCanvas()
+                  if (canvas) {
+                    const link = document.createElement('a')
+                    link.download = `cryptodust-${new Date().toISOString().slice(0, 10)}.png`
+                    link.href = canvas.toDataURL('image/png')
+                    link.click()
+                  }
+                }}
+                className="icon-button"
+                title="Download the visualization as PNG"
+                disabled={!currentPageTokens.length}
+                aria-label="Download the visualization as PNG"
+              >
+                <Download size={17} />
+              </button>
+              <button
+                onClick={() => {
+                  const canvas = compositeCanvas()
+                  if (!canvas) return
+                  canvas.toBlob(async (blob) => {
+                    if (!blob) return
+                    try {
+                      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+                      setCopiedCanvas(true)
+                      setTimeout(() => setCopiedCanvas(false), 1800)
+                    } catch {
+                      /* clipboard blocked — the download button above still works */
+                    }
+                  })
+                }}
+                className="icon-button"
+                title="Copy the visualization to clipboard"
+                disabled={!currentPageTokens.length}
+                aria-label="Copy the visualization to clipboard"
+              >
+                {copiedCanvas ? <Check size={17} className="text-emerald-400" /> : <Copy size={17} />}
+              </button>
+            </div>
+          </>
+        )}
+      </footer>
+
+      {/* Slide-up Market Drawer */}
       {isMarketOpen && (
-        <div 
-          className="market-drawer fixed bottom-0 left-0 right-0 z-[60] bg-[#0a0a12] border-t border-[#25252f] flex flex-col"
-          style={{ height: 'min(68vh, 620px)' }}
+        <section
+          id="market-table-drawer"
+          aria-labelledby="market-table-title"
+          className="market-drawer fixed bottom-0 inset-x-0 z-[60] flex flex-col"
         >
-          {/* Drawer Header */}
-          <div className="flex items-center justify-between px-5 py-3 border-b border-[#25252f] bg-[#111118]/80 backdrop-blur-xl flex-shrink-0">
-            <div>
-              <div className="font-semibold tracking-tight">Market Table</div>
-              <div className="text-[10px] text-[#6b7280]">
-                {filteredTokens.length} coins • Page {currentPage + 1} of {totalPages}
-                {currentPage === totalPages - 1 && ' (PulseChain)'}
+          <div className="flex items-center justify-between gap-2 py-2.5 border-b border-white/10 shrink-0">
+            <div className="min-w-0">
+              <h2 id="market-table-title" className="font-semibold tracking-tight">Market table</h2>
+              <div className="text-[11px] text-[#99a6bd] tabular-nums" role="status">
+                {isGlobalScope
+                  ? activePreset === 'favorites' ? 'All favorites' : 'All markets'
+                  : activePageDef.key ? activePageDef.label : `Ranks ${activePageDef.label}`}
+                {' · '}{showTabLoader ? 'Loading' : `${currentPageTokens.length} of ${filteredTokens.length} shown`}
               </div>
             </div>
 
-            <div className="flex items-center gap-x-2">
+            <div className="flex items-center gap-x-3">
               {selectedCoin && (
-                <div className="hidden sm:flex items-center gap-x-2 text-sm mr-3 px-3 py-1 rounded-2xl bg-white/5 border border-white/10">
-                  <span className="text-[#67f6ff] font-medium">{selectedCoin.symbol}</span>
+                <div className="hidden sm:flex items-center gap-x-2 text-sm pl-3 rounded-xl bg-white/5 border border-white/10">
+                  <span className="text-[#67f6ff] font-medium max-w-32 truncate">{selectedCoin.symbol}</span>
                   <span className={(selectedCoin.price_change_percentage_24h || 0) >= 0 ? 'text-emerald-400' : 'text-red-400'}>
                     {(selectedCoin.price_change_percentage_24h || 0) > 0 ? '+' : ''}{(selectedCoin.price_change_percentage_24h || 0).toFixed(1)}%
                   </span>
-                  <button 
+                  <button
                     onClick={() => toggleFavorite(selectedCoin.id)}
-                    className="ml-1 text-lg leading-none active:scale-90"
+                    className="market-star"
+                    aria-label={`Favorite ${selectedCoin.name}`}
+                    aria-pressed={favorites.includes(selectedCoin.id)}
                   >
-                    {favorites.includes(selectedCoin.id) ? '★' : '☆'}
+                    <Star size={17} />
                   </button>
                 </div>
               )}
 
               <button
                 onClick={() => setIsMarketOpen(false)}
-                className="px-4 py-1.5 text-xs font-medium rounded-2xl border border-white/10 hover:bg-white/10 text-white/80 hover:text-white transition-colors"
+                aria-label="Close market table"
+                className="flex items-center gap-2 px-3 h-10 text-xs font-medium rounded-xl border border-white/10 hover:bg-white/10 text-white/80 hover:text-white transition-colors"
               >
-                Close
+                <span className="hidden sm:inline">Close</span>
+                <X size={16} />
               </button>
             </div>
           </div>
 
-          {/* Quick filters inside mobile drawer for easy access */}
-          <div className="md:hidden px-4 pt-3 pb-1 flex gap-1.5 flex-wrap">
-            {[
-              { label: 'Big Movers', key: null }, // reuse highlight
-              { label: 'Gainers', key: 'gainers' },
-              { label: 'PulseChain', key: 'page:pulsechain' },
-              { label: 'Favorites', key: 'favorites' },
-            ].map((f, idx) => (
-              <button
-                key={idx}
-                onClick={() => {
-                  if (f.key === null) {
-                    highlightBigMovers()
-                  } else if (f.key === 'page:pulsechain') {
-                    const idx = pageDefs.findIndex(d => d.key === 'pulsechain')
-                    if (idx >= 0) { setActivePreset(null); setCurrentPage(idx) }
-                  } else {
-                    setActivePreset(f.key)
-                    setCurrentPage(0)
-                  }
-                  setIsMarketOpen(false) // close after selection on mobile
+          {/* Keep the search visible while the filters and rows scroll together. */}
+          {isMobile && (
+            <div className="relative my-2">
+              <input
+                type="text"
+                placeholder="Search table…"
+                aria-label="Search table"
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value)
+                  setCurrentPage(0)
                 }}
-                className="text-[10px] px-2.5 py-1 rounded-2xl border bg-white/5 border-white/10 text-white/80 active:bg-white/10"
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Minimal Privacy link for app stores - only mobile drawer */}
-          {isMobile && (
-            <div className="px-4 pb-2 text-[10px] text-[#6b7280]">
-              {/* Was an <a href="#">, which jumped the page to the top on tap. */}
-              <button
-                onClick={() => alert('Privacy Policy: We do not store personal data. Prices are fetched from CoinGecko.')}
-                className="underline underline-offset-2 active:text-white"
-              >
-                Privacy Policy
-              </button>
+                className="w-full bg-black/20 border border-white/10 rounded-xl px-10 h-11 text-base placeholder:text-[#99a6bd] focus:outline-none focus:border-[#67f6ff]"
+              />
+              <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-[#99a6bd] pointer-events-none" />
+              {searchTerm && (
+                <button
+                  onClick={() => setSearchTerm('')}
+                  aria-label="Clear table search"
+                  className="absolute top-0 right-0 grid place-items-center w-11 h-11 text-[#99a6bd]"
+                >
+                  <X size={16} />
+                </button>
+              )}
             </div>
           )}
 
-          {/* Compact search in mobile drawer */}
-          {isMobile && (
-            <div className="px-4 pb-2">
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="Search table..."
-                  value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value)
-                    setCurrentPage(0)
+          <div className="flex-1 min-h-0 overflow-auto overscroll-contain text-sm custom-scrollbar">
+            <div className={isMobile ? 'grid grid-cols-4 gap-1 mb-2' : 'hidden'}>
+              {[
+                { label: 'Big Movers', key: null }, // reuse highlight
+                { label: 'Gainers', key: 'gainers' },
+                { label: 'PulseChain', key: 'page:pulsechain' },
+                { label: 'Favorites', key: 'favorites' },
+              ].map((f, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => {
+                    if (f.key === null) {
+                      highlightBigMovers()
+                    } else if (f.key === 'page:pulsechain') {
+                      const idx = pageDefs.findIndex(d => d.key === 'pulsechain')
+                      if (idx >= 0) { setActivePreset(null); setCurrentPage(idx) }
+                    } else {
+                      setActivePreset(f.key)
+                      setCurrentPage(0)
+                    }
+                    setIsMarketOpen(false) // close after selection on mobile
                   }}
-                  className="w-full bg-[#0b0b12] border border-[#25252f] rounded-xl pl-8 pr-8 py-2 text-xs focus:outline-none focus:border-[#67f6ff]"
-                />
-                <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-[#6b7280]" />
-                {searchTerm && (
-                  <button
-                    onClick={() => setSearchTerm('')}
-                    className="absolute right-2.5 top-2 text-xs text-[#6b7280]"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
+                  className="text-[10px] min-[360px]:text-[11px] font-medium min-h-10 rounded-[10px] border bg-white/5 border-white/10 text-white/90 active:bg-white/10"
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
-          )}
 
-          {/* Market Table Content (inside drawer) */}
-          <div className="flex-1 overflow-auto px-5 pt-3 pb-6 text-sm custom-scrollbar" style={{ scrollbarWidth: 'thin' }}>
             {/* Page tabs inside drawer */}
-            <div className="flex items-center gap-x-1.5 flex-wrap mb-3">
+            <div className="market-pages" role="group" aria-label="Market pages">
               {pageDefs.map((def, index) => (
                 <button
                   key={def.key || def.label}
                   onClick={() => setCurrentPage(index)}
-                  className={`px-3.5 py-1 text-[11px] rounded-2xl border font-medium transition-all ${
-                    safePage === index
-                      ? 'bg-[#67f6ff] text-[#0b0b12] border-[#67f6ff] shadow-sm'
-                      : 'bg-white/5 hover:bg-white/10 border-white/10 text-white/70 hover:text-white'
-                  } ${def.key && def.key !== 'pulsechain' && safePage !== index ? 'border-violet-400/30 text-violet-200/80' : ''} ${def.pending && safePage !== index ? 'tab-pending' : ''}`}
+                  aria-current={safePage === index && !isGlobalScope ? 'page' : undefined}
+                  title={def.pending ? `${def.label} is still being built` : undefined}
+                  className={`${def.key ? 'market-chain' : ''} ${def.pending && safePage !== index ? 'tab-pending' : ''}`}
                 >
                   {def.label}
                 </button>
               ))}
             </div>
 
-            <table className="w-full text-xs market-table">
+            <table className="w-full text-xs market-table" aria-labelledby="market-table-title">
               <thead>
-                <tr className="sticky top-0 z-10 bg-[#0a0a12]">
-                  <th className="text-left w-8">#</th>
+                <tr>
+                  <th className="text-left md:w-12">#</th>
                   <th className="text-left">Coin</th>
-                  <th className="text-right">Price</th>
-                  <th className="text-right w-20">24h</th>
-                  <th className="text-right hidden lg:table-cell">Volume</th>
-                  <th className="text-right hidden md:table-cell">Valuation</th>
+                  <th className="text-right md:w-32">Price</th>
+                  <th className="text-right md:w-24">24h</th>
+                  <th className="text-right hidden lg:table-cell lg:w-[18%]">Volume</th>
+                  <th className="text-right hidden md:table-cell md:w-[20%]">Valuation</th>
                   <th className="text-center w-10" aria-label="Favorite" />
                 </tr>
               </thead>
@@ -2540,46 +2004,53 @@ export default function App() {
                   const isPulseChain = chain === 'PulseChain';
                   const change = coin.price_change_percentage_24h || 0;
                   const val = valuationFor(coin);
+                  const source = coinSourceLink(coin);
 
                   return (
                     <tr
                       key={coin.id}
                       onClick={() => handleSelect(coin.id)}
-                      className={`market-row group/row cursor-pointer ${selectedId === coin.id ? 'selected' : ''}`}
+                      className={`market-row cursor-pointer ${selectedId === coin.id ? 'selected' : ''}`}
                     >
-                      <td className="text-[10px] tabular-nums text-[#6b7280]">
+                      <td className="text-[10px] tabular-nums text-[#99a6bd]">
                         {(isGlobalScope ? 0 : activePageDef.start) + idx + 1}
                       </td>
 
                       {/* Symbol + name stacked, with the chain badge and the outbound link
                           pushed out of the way instead of all four crammed onto one line. */}
                       <td>
-                        <div className="flex items-center gap-2 min-w-0">
-                          {coin.image ? (
-                            <img src={coin.image} alt="" loading="lazy" className="w-6 h-6 rounded-full flex-shrink-0 ring-1 ring-white/10" />
-                          ) : (
-                            <div className="w-6 h-6 rounded-full flex-shrink-0 bg-white/5 ring-1 ring-white/10" />
-                          )}
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-semibold text-white/90">{coin.symbol}</span>
-                              {/* Skipped when it just repeats the coin name, e.g. BTC / "Bitcoin" / "Bitcoin" */}
-                              {chain.toLowerCase() !== coin.name.toLowerCase() && (
-                                <span className={`text-[8px] px-1.5 py-px rounded font-medium ${isPulseChain ? 'bg-violet-500/20 text-violet-300' : 'bg-white/[0.07] text-[#8b93a1]'}`}>
-                                  {chain}
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[10px] text-[#6b7280] truncate max-w-[180px]">{coin.name}</div>
-                          </div>
+                        <div className="flex items-center">
+                          <button
+                            className="flex items-center gap-1.5 md:gap-2.5 min-w-0 flex-1 text-left min-h-11"
+                            aria-label={`Select ${coin.name} (${coin.symbol})`}
+                            aria-pressed={selectedId === coin.id}
+                          >
+                            {coin.image ? (
+                              <img src={coin.image} alt="" loading="lazy" className="w-6 h-6 rounded-full flex-shrink-0 ring-1 ring-white/10" />
+                            ) : (
+                              <span className="w-6 h-6 rounded-full flex-shrink-0 bg-white/5 ring-1 ring-white/10" />
+                            )}
+                            <span className="min-w-0">
+                              <span className="flex flex-col items-start sm:flex-row sm:items-center gap-x-1.5">
+                                <span className="font-semibold text-white/95 truncate max-w-full">{coin.symbol}</span>
+                                {/* Skipped when it just repeats the coin name, e.g. BTC / "Bitcoin" / "Bitcoin" */}
+                                {chain.toLowerCase() !== coin.name.toLowerCase() && (
+                                  <span className={`text-[9px] max-w-full truncate sm:px-1.5 sm:py-px rounded font-medium ${isPulseChain ? 'sm:bg-violet-500/20 text-violet-300' : 'sm:bg-white/[0.07] text-[#99a6bd]'}`}>
+                                    {chain}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="block text-[10px] text-[#99a6bd] truncate max-w-[180px]">{coin.name}</span>
+                            </span>
+                          </button>
                           <a
-                            href={coinSourceLink(coin).url}
+                            href={source.url}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="ml-1 text-[#6b7280] hover:text-[#67f6ff] opacity-0 group-hover/row:opacity-100 transition-opacity"
-                            title={coinSourceLink(coin).label}
-                            aria-label={coinSourceLink(coin).label}
+                            className="grid place-items-center shrink-0 w-7 min-[380px]:w-9 h-11 text-[#99a6bd] hover:text-[#67f6ff] transition-colors"
+                            title={source.label}
+                            aria-label={`${coin.name} · ${source.label}`}
                           >
                             <ArrowUpRight className="w-3.5 h-3.5" />
                           </a>
@@ -2591,7 +2062,7 @@ export default function App() {
                       </td>
 
                       <td className="text-right">
-                        <span className={`inline-block px-1.5 py-0.5 rounded-md text-[11px] font-semibold tabular-nums ${
+                        <span className={`inline-block px-1 sm:px-1.5 py-1 rounded-md text-[11px] font-semibold tabular-nums ${
                           change >= 0 ? 'text-emerald-400 bg-emerald-500/10' : 'text-red-400 bg-red-500/10'
                         }`}>
                           {change > 0 ? '+' : ''}{change.toFixed(1)}%
@@ -2602,7 +2073,7 @@ export default function App() {
                         {formatMarketValue(coin.total_volume)}
                       </td>
 
-                      <td className={`text-right hidden md:table-cell tabular-nums ${val.tone}`}>
+                      <td className={`text-right hidden md:table-cell tabular-nums ${val.label === 'MCap' ? 'text-[#99a6bd]' : val.tone}`}>
                         {val.label && <span className="mr-1 text-[9px] opacity-70">{val.label}</span>}
                         {val.value}
                       </td>
@@ -2612,12 +2083,11 @@ export default function App() {
                             e.stopPropagation()
                             toggleFavorite(coin.id)
                           }}
-                          className="text-lg leading-none transition-transform hover:scale-110 active:scale-90"
-                          aria-label={favorites.includes(coin.id) ? 'Remove from favorites' : 'Add to favorites'}
+                          className="market-star"
+                          aria-label={`Favorite ${coin.name}`}
+                          aria-pressed={favorites.includes(coin.id)}
                         >
-                          {favorites.includes(coin.id)
-                            ? <span className="text-amber-400">★</span>
-                            : <span className="text-white/25 hover:text-white/60">☆</span>}
+                          <Star size={17} />
                         </button>
                       </td>
                     </tr>
@@ -2626,16 +2096,28 @@ export default function App() {
               </tbody>
             </table>
 
-            {currentPageTokens.length === 0 && (
-              <div className="text-center py-8 text-[#6b7280]">No coins match the current filters.</div>
+            {showTabLoader && <TabLoading label={activePageDef.label} compact />}
+            {currentPageTokens.length === 0 && !showTabLoader && (
+              <div className="text-center py-8 text-[#99a6bd]">
+                {waitingForCoins ? 'Loading coins…' : 'No coins match the current filters.'}
+              </div>
             )}
           </div>
 
-          {/* Drawer footer hint */}
-          <div className="px-5 py-2 text-[10px] text-[#6b7280] border-t border-[#25252f] bg-[#111118]/60 text-center flex-shrink-0">
-            Click any row to select the planet • Drag planets in the visualization to fling them
+          <div className="flex items-center justify-between md:justify-center text-[11px] text-[#99a6bd] border-t border-white/10 shrink-0 md:py-2.5">
+            {isMobile ? (
+              <>
+                <span>Tap a coin for details</span>
+                <button
+                  onClick={() => alert('Privacy Policy: We do not store personal data. Prices are fetched from CoinGecko.')}
+                  className="min-h-10 underline underline-offset-2 active:text-white"
+                >
+                  Privacy Policy
+                </button>
+              </>
+            ) : 'Click a row to select its planet on the map'}
           </div>
-        </div>
+        </section>
       )}
 
       {/* Error toast — was `absolute` inside a non-positioned flex root, so it anchored
@@ -2647,7 +2129,7 @@ export default function App() {
         </div>
       )}
 
-      {isLoading && tokens.length === 0 && (
+      {waitingForCoins && (
         <div className="boot-screen fixed inset-0 z-[90] flex flex-col items-center justify-center gap-6">
           {/* The rings are absolutely positioned against this, so it has to hug
               the logo rather than stretch across the column. */}
@@ -2676,23 +2158,23 @@ export default function App() {
           onClick={() => setShowMultiCard(false)}
         >
           <div
-            className="panel-accent w-full max-w-lg rounded-3xl overflow-hidden max-h-[92vh] overflow-y-auto custom-scrollbar"
+            className="panel-accent w-full max-w-lg rounded-3xl overflow-hidden max-h-[92dvh] overflow-y-auto custom-scrollbar"
             onClick={e => e.stopPropagation()}
           >
-            <div className="px-5 pt-5 pb-4">
-              <div className="flex items-center justify-between mb-4">
+            <div className="px-3.5 min-[380px]:px-5 pt-5 pb-4">
+              <div className="flex items-center justify-between gap-2 mb-4">
                 <div>
-                  <div className="text-sm text-[#6b7280]">{multiMode === 'war' ? 'Battlefield card' : 'Market snapshot'}</div>
-                  <div className="text-xl font-semibold tracking-tight">
+                  <div className="text-xs text-[#99a6bd]">{multiMode === 'war' ? 'Battlefield card' : 'Market snapshot'}</div>
+                  <div className="text-base min-[440px]:text-xl font-semibold tracking-tight">
                     {multiMode === 'war' ? 'The Grand War, live' : 'Pick up to 5 coins'}
                   </div>
                 </div>
-                <div className="flex rounded-xl overflow-hidden border border-white/15 ml-auto mr-3">
+                <div className="flex shrink-0 rounded-xl overflow-hidden border border-white/15 ml-auto">
                   {(['24h', '30d'] as CardPeriod[]).map(pd => (
                     <button
                       key={pd}
                       onClick={() => pickCardPeriod(pd)}
-                      className={`px-3 h-8 text-[11px] font-bold ${cardPeriod === pd ? 'bg-[#67f6ff] text-black' : 'bg-white/[0.05] text-white/60 hover:text-white'}`}
+                      className={`px-2 sm:px-3 h-10 text-[11px] font-bold ${cardPeriod === pd ? 'bg-[#67f6ff] text-black' : 'bg-white/[0.05] text-white/60 hover:text-white'}`}
                     >
                       {pd === '24h' ? '24H' : '30D'}
                     </button>
@@ -2701,14 +2183,14 @@ export default function App() {
                 <button
                   onClick={() => setShowMultiCard(false)}
                   aria-label="Close"
-                  className="w-8 h-8 flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-white/70"
+                  className="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-white/70"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               {/* card type: coins snapshot or Battlefield war report (desktop only) */}
-              <div className="hidden md:flex rounded-xl overflow-hidden border border-white/15 mb-3 w-fit">
+              <div className={`${isMobile ? 'hidden' : 'flex'} rounded-xl overflow-hidden border border-white/15 mb-3 w-fit`}>
                 <button
                   onClick={() => setMultiMode('coins')}
                   className={`px-4 h-8 text-[11px] font-bold ${multiMode === 'coins' ? 'bg-[#67f6ff] text-black' : 'bg-white/[0.05] text-white/60 hover:text-white'}`}
@@ -2749,9 +2231,10 @@ export default function App() {
                     <input
                       type="text"
                       placeholder="Search coins to add..."
+                      aria-label="Search coins to add"
                       value={multiSearch}
                       onChange={e => setMultiSearch(e.target.value)}
-                      className="w-full bg-[#0b0b12] border border-[#25252f] rounded-xl pl-9 pr-3 py-2 text-sm focus:outline-none focus:border-[#67f6ff]"
+                      className="w-full bg-[#0b0b12] border border-[#25252f] rounded-xl pl-9 pr-3 py-2 text-base md:text-sm focus:outline-none focus:border-[#67f6ff]"
                     />
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#6b7280]" />
                   </div>
@@ -2793,7 +2276,7 @@ export default function App() {
               )}
 
               {/* actions */}
-              <div className="flex gap-2">
+              <div className="flex gap-2 max-[380px]:[&>button]:text-xs max-[380px]:[&>button]:gap-1">
                 <button
                   onClick={async () => {
                     const ok = multiMode === 'war'
@@ -2846,7 +2329,7 @@ export default function App() {
           onClick={() => setShowRampModal(false)}
         >
           <div
-            className="panel-accent pop-in w-full max-w-md rounded-3xl overflow-hidden"
+            className="panel-accent pop-in w-full max-w-md rounded-3xl max-h-[92dvh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <div className="px-6 pt-6 pb-4">
@@ -2912,7 +2395,7 @@ export default function App() {
           onClick={() => setShowDonateModal(false)}
         >
           <div
-            className="panel-accent pop-in w-full max-w-md rounded-3xl overflow-hidden"
+            className="panel-accent pop-in w-full max-w-md rounded-3xl max-h-[92dvh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <div className="px-6 pt-6 pb-5">

@@ -7,7 +7,7 @@
    Same dark cyberpunk philosophy, just consistent.
    ===================================================== */
 :root {
-  --bg: #0a0a12;
+  --bg: #080b14;
   --bg-elev: #0f0f17;
   --panel: #111118;
   --panel-2: #14141d;
@@ -16,7 +16,7 @@
 
   --text: #f4f5f9;
   --text-dim: #9ca3af;
-  --text-mute: #6b7280;
+  --text-mute: #94a1b9;
 
   --accent: #67f6ff;
   --accent-soft: rgba(103, 246, 255, 0.14);
@@ -87,10 +87,10 @@ a:focus:not(:focus-visible) {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(1100px 700px at 18% -12%, rgba(167, 139, 250, 0.22), transparent 62%),
-    radial-gradient(1300px 800px at 88% 112%, rgba(103, 246, 255, 0.16), transparent 60%),
-    radial-gradient(800px 500px at 78% -8%, rgba(251, 146, 60, 0.09), transparent 55%),
-    radial-gradient(1000px 900px at 50% 50%, #0e0e19, var(--bg) 75%);
+    radial-gradient(1000px 640px at 10% 12%, rgba(99, 82, 212, 0.20), transparent 67%),
+    radial-gradient(1150px 780px at 92% 107%, rgba(20, 149, 207, 0.15), transparent 63%),
+    radial-gradient(800px 500px at 78% -8%, rgba(87, 100, 201, 0.08), transparent 55%),
+    radial-gradient(1000px 900px at 50% 50%, #0b1021, var(--bg) 75%);
 }
 
 /* Two repeating star tiles at prime-ish sizes so the repetition never lines up.
@@ -199,178 +199,6 @@ canvas {
   display: none !important;
 }
 
-/* =====================================================
-   Surfaces
-   ===================================================== */
-.hud {
-  background: rgba(15, 15, 23, 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--border-soft);
-  box-shadow: 0 8px 26px -14px rgb(0 0 0 / 0.9);
-}
-
-.panel {
-  background: linear-gradient(180deg, rgba(23, 23, 33, 0.96), rgba(15, 15, 23, 0.96));
-  border: 1px solid var(--border);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  box-shadow:
-    0 24px 60px -20px rgb(0 0 0 / 0.85),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
-}
-
-.stat-card {
-  position: relative;
-  background: linear-gradient(180deg, rgba(23, 23, 33, 0.7), rgba(15, 15, 23, 0.55));
-  border: 1px solid var(--border-soft);
-  transition: transform 0.22s var(--ease), border-color 0.22s var(--ease),
-    background-color 0.22s var(--ease);
-  overflow: hidden;
-}
-
-/* Hairline highlight along the top edge — cheap way to make cards read as glass */
-.stat-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.16), transparent);
-}
-
-.stat-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(255, 255, 255, 0.14);
-}
-
-.control-group {
-  background: rgba(11, 11, 18, 0.9);
-  border: 1px solid var(--border);
-  transition: border-color 0.2s var(--ease);
-}
-
-.control-group:hover {
-  border-color: #3a3a46;
-}
-
-/* =====================================================
-   Toolbar primitives.
-   The controls band used to mix py-1 / py-1.5 / py-2 with rounded-2xl and
-   rounded-3xl, so nothing lined up. Everything in the band is 34px tall now.
-   ===================================================== */
-.ctl {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 12px;
-  border: 1px solid transparent;
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: background-color 0.15s var(--ease), color 0.15s var(--ease),
-    border-color 0.15s var(--ease), transform 0.15s var(--ease);
-}
-
-.ctl:active {
-  transform: scale(0.98);
-}
-
-/* Segmented control */
-.seg {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 34px;
-  padding: 3px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 24px -12px rgb(0 0 0 / 0.7);
-}
-
-.seg-label {
-  padding: 0 9px 0 7px;
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 1.1px;
-  text-transform: uppercase;
-  color: var(--text-mute);
-  user-select: none;
-}
-
-.seg-item {
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 11px;
-  border-radius: 10px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.62);
-  white-space: nowrap;
-  transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
-}
-
-.seg-item:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: #fff;
-}
-
-.seg-item-on,
-.seg-item-on:hover {
-  background: linear-gradient(135deg, #67f6ff, #a78bfa);
-  color: #06060c;
-  font-weight: 700;
-  box-shadow:
-    0 1px 3px rgb(0 0 0 / 0.4),
-    0 0 16px -3px rgba(103, 246, 255, 0.55);
-}
-
-/* Desktop chip active state: aurora gradient instead of flat white */
-.chip-on {
-  background-image: linear-gradient(135deg, #67f6ff, #a78bfa) !important;
-  color: #06060c !important;
-  font-weight: 700;
-  border-color: transparent !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 0 16px -4px rgba(103, 246, 255, 0.5);
-}
-
-/* =====================================================
-   Interactive bits
-   ===================================================== */
-.premium-button {
-  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease),
-    background-color 0.15s var(--ease), border-color 0.15s var(--ease);
-}
-
-.premium-button:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.55);
-}
-
-.premium-button:active {
-  transform: translateY(0) scale(0.985);
-}
-
-.filter-chip {
-  transition: transform 0.15s var(--ease), background-color 0.15s var(--ease),
-    color 0.15s var(--ease), border-color 0.15s var(--ease);
-  font-weight: 500;
-}
-
-.filter-chip:active {
-  transform: scale(0.97);
-}
-
-/* =====================================================
-   Brand + chrome accents
-   ===================================================== */
 /* "DUST" — molten gradient with a soft ember glow */
 .wordmark-dust {
   background: linear-gradient(115deg, #fdba74 0%, #fb923c 38%, #f59e0b 70%, #fbbf24 100%);
@@ -378,30 +206,6 @@ canvas {
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 0 12px rgba(251, 146, 60, 0.35));
-}
-
-/* Nav bottom edge: a faint aurora line instead of a flat grey border */
-.nav-hairline {
-  position: relative;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.nav-hairline::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 1px;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    transparent 2%,
-    rgba(251, 146, 60, 0.35) 18%,
-    rgba(103, 246, 255, 0.4) 50%,
-    rgba(167, 139, 250, 0.35) 82%,
-    transparent 98%
-  );
 }
 
 /* Accent-bordered glass panel (details, modals): gradient border via two backgrounds */
@@ -413,83 +217,6 @@ canvas {
   box-shadow:
     0 24px 60px -20px rgb(0 0 0 / 0.85),
     0 0 44px -18px rgba(103, 246, 255, 0.25);
-}
-
-/* =====================================================
-   Mobile chips — depth instead of flat fills.
-   Soft vertical gradient + lit top edge make each chip "rise" off the
-   background; the active state is a cyan gradient, and presses spring.
-   ===================================================== */
-.m-chip {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.015));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
-    0 3px 8px -3px rgb(0 0 0 / 0.55);
-  transition: transform 0.12s var(--ease);
-}
-
-.m-chip:active {
-  transform: scale(0.93);
-}
-
-.m-chip-on {
-  background-image: linear-gradient(135deg, #67f6ff, #38bdf8) !important;
-  color: #04131a !important;
-  font-weight: 700;
-  border-color: transparent !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 4px 14px -4px rgba(103, 246, 255, 0.7);
-}
-
-.m-chip-galaxy {
-  background-image: linear-gradient(180deg, rgba(167, 139, 250, 0.18), rgba(167, 139, 250, 0.05));
-}
-
-/* =====================================================
-   Mobile segmented bars (option 2 — iOS style): chips live inside one
-   glass container, the active item is a gradient pill. Cyan for pages
-   and filters, violet for the galaxy group.
-   ===================================================== */
-.mseg {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  flex-shrink: 0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-.mseg-item {
-  font-size: 11px;
-  padding: 8px 13px;
-  border-radius: 12px;
-  background: transparent;
-  border: none;
-  color: rgba(255, 255, 255, 0.62);
-  white-space: nowrap;
-  font-family: inherit;
-  transition: transform 0.12s var(--ease);
-}
-
-.mseg-item:active {
-  transform: scale(0.94);
-}
-
-.mseg-item-on {
-  background: linear-gradient(135deg, #67f6ff, #38bdf8);
-  color: #04131a;
-  font-weight: 700;
-  box-shadow: 0 3px 10px -3px rgba(103, 246, 255, 0.7);
-}
-
-.mseg-violet .mseg-item-on {
-  background: linear-gradient(135deg, #a78bfa, #8b5cf6);
-  color: #0d0518;
-  box-shadow: 0 3px 10px -3px rgba(167, 139, 250, 0.7);
 }
 
 /* =====================================================
@@ -643,46 +370,6 @@ canvas {
   margin-bottom: 6px;
 }
 
-/* Collapse affordance for the page-tabs bar — a grip, not a text arrow */
-.collapse-handle {
-  position: absolute;
-  left: 50%;
-  bottom: -9px;
-  transform: translateX(-50%);
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 18px;
-  border-radius: 0 0 10px 10px;
-  background: #0f0f17;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-top: none;
-  transition: background-color 0.15s var(--ease);
-}
-
-.collapse-handle:hover {
-  background: #16161f;
-}
-
-.collapse-handle-down {
-  bottom: -13px;
-}
-
-.collapse-grip {
-  display: block;
-  width: 20px;
-  height: 2px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.28);
-  transition: background-color 0.15s var(--ease);
-}
-
-.collapse-handle:hover .collapse-grip {
-  background: var(--accent);
-}
-
 /* Keyboard shortcut hint badge (search field) */
 .kbd {
   font-family: inherit;
@@ -694,34 +381,6 @@ canvas {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.4);
-}
-
-/* =====================================================
-   "Special" accent — replaces the four-colour RGB shadow stack.
-   Same intent (this thing is special, look at it), coherent palette.
-   ===================================================== */
-.glow-special {
-  border-color: rgba(167, 139, 250, 0.65) !important;
-  box-shadow:
-    0 0 0 1px rgba(167, 139, 250, 0.35),
-    0 0 14px -2px rgba(167, 139, 250, 0.55),
-    0 0 30px -6px rgba(103, 246, 255, 0.4);
-  animation: aura 3.2s ease-in-out infinite;
-}
-
-@keyframes aura {
-  0%, 100% {
-    box-shadow:
-      0 0 0 1px rgba(167, 139, 250, 0.3),
-      0 0 12px -3px rgba(167, 139, 250, 0.45),
-      0 0 26px -8px rgba(103, 246, 255, 0.32);
-  }
-  50% {
-    box-shadow:
-      0 0 0 1px rgba(167, 139, 250, 0.5),
-      0 0 20px -2px rgba(167, 139, 250, 0.7),
-      0 0 44px -6px rgba(103, 246, 255, 0.5);
-  }
 }
 
 /* Live dot */
@@ -1007,84 +666,6 @@ canvas {
   background-clip: content-box;
 }
 
-/* Mobile list rows: a coloured leading edge tied to the 24h direction.
-   Inset shadows follow the border-radius, so the rounded corners stay clean. */
-/* Mobile coin rows.
- *
- * These were the flattest surface in the app: a single translucent fill, a
- * single flat border, no shadow and no gradient, while every other card here
- * (.panel, .stat-card) has all three. The direction was a hard 3px inset bar
- * that read as a sticker stuck on the edge rather than part of the row.
- *
- * The row is now a pane of glass, and the direction is the colour REFLECTING
- * in it. That is why the colour arrives at 115 degrees rather than straight
- * across: a reflection runs at an angle to the surface, a coat of paint does
- * not. It is brightest where the lit edge is, dies out by just past halfway,
- * and sits under a separate white specular gradient so the glass reads as
- * glass rather than as tinted plastic.
- *
- * Both live on background-IMAGE so they compose with the Tailwind
- * background-color already on the element instead of fighting it. The wash is
- * a background layer and not a pseudo-element on purpose: an absolutely
- * positioned ::before with auto z-index paints ABOVE the row's text, which
- * would tint the price and the ticker.
- */
-.row-edge-up,
-.row-edge-down {
-  position: relative;
-  box-shadow:
-    0 3px 12px -7px rgba(0, 0, 0, 0.9),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.1);
-}
-
-.row-edge-up {
-  background-image:
-    linear-gradient(115deg, rgba(74, 222, 128, 0.2) 0%, rgba(74, 222, 128, 0.07) 26%, rgba(74, 222, 128, 0) 56%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.012) 55%, rgba(255, 255, 255, 0));
-}
-
-.row-edge-down {
-  background-image:
-    linear-gradient(115deg, rgba(248, 113, 113, 0.18) 0%, rgba(248, 113, 113, 0.06) 26%, rgba(248, 113, 113, 0) 56%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.012) 55%, rgba(255, 255, 255, 0));
-}
-
-/* The lit edge. A pseudo-element rather than an inset shadow because it needs
- * to glow outward, and it is inset top and bottom so it reads as a light
- * source held inside the glass rather than a border painted on it. */
-.row-edge-up::after,
-.row-edge-down::after {
-  content: '';
-  position: absolute;
-  inset: 7px auto 7px 0;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  pointer-events: none;
-}
-
-.row-edge-up::after {
-  background: rgba(74, 222, 128, 0.9);
-  box-shadow: 0 0 10px rgba(74, 222, 128, 0.55);
-}
-
-.row-edge-down::after {
-  background: rgba(248, 113, 113, 0.85);
-  box-shadow: 0 0 10px rgba(248, 113, 113, 0.5);
-}
-
-/* The glass edge catching light along the top. Safe as a pseudo-element: it is
- * a single pixel at the very top, over no text. */
-.row-edge-up::before,
-.row-edge-down::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 1px;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-}
-
 /* Hide scrollbar but keep functionality (mobile quick filters / tabs) */
 .hide-scrollbar {
   -ms-overflow-style: none;
@@ -1092,12 +673,6 @@ canvas {
 }
 .hide-scrollbar::-webkit-scrollbar {
   display: none;
-}
-
-/* Edge fade for horizontally scrolling chip rows */
-.scroll-fade-x {
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%);
 }
 
 /* Respect users who don't want motion */

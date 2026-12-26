@@ -36,11 +36,10 @@ interface VisualizationProps {
   favorites?: string[]
   highlightUntil?: number
   sizeMetric?: 'market_cap' | 'volume' | 'price' | 'change_24h' | 'liquidity' | 'ath'
-  /** OBS streamer mode: transparent container, no HUD chip, no vignette */
+  /** OBS streamer mode: transparent container, no vignette */
   overlay?: boolean
   topLabel?: 'price' | 'change_24h'
   paused?: boolean
-  onTogglePaused?: () => void
   planetScale?: number
   isMobile?: boolean   // explicit for aggressive mobile perf paths
   topOffset?: number  // desktop collapsible tabs panel height reserve so planets don't overlap it; used for top clamps + push on expand
@@ -203,7 +202,6 @@ export function Visualization({
   sizeMetric = 'change_24h',
   topLabel = 'price',
   paused = false,
-  onTogglePaused,
   planetScale = 1,
   isMobile: explicitIsMobile,
   topOffset: topOffsetProp = 0,
@@ -329,6 +327,9 @@ export function Visualization({
   const [viewportScale, setViewportScale] = useState(1)
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  // Drawing, hit testing and the toolbar all use CSS pixels. Only the backing
+  // bitmap is enlarged on HiDPI screens, via setTransform in resizeCanvas.
+  const fieldSize = useRef({ width: 0, height: 0 })
   const bubblesRef = useRef<Bubble[]>([])
   const animationRef = useRef<number>()
   const imageCache = useRef<Map<string, HTMLImageElement>>(new Map())
@@ -601,8 +602,10 @@ export function Visualization({
 
     if (!idsChanged && !countChangedSignificantly) return
 
-    const w = canvas.width || window.innerWidth * 1.5
-    const h = canvas.height || window.innerHeight * 1.5
+    // On a stored build this effect can run before resizeCanvas, when the
+    // bitmap is still 300 × 150 even on a large monitor.
+    const w = canvas.clientWidth
+    const h = canvas.clientHeight
 
     // Stash the outgoing tab's layout, then try to restore the incoming one.
     const sig = `${tokens[0]?.id}|${tokens[tokens.length - 1]?.id}|${tokens.length}`
@@ -777,8 +780,7 @@ export function Visualization({
       return
     }
 
-    const w = canvas.width
-    const h = canvas.height
+    const { width: w, height: h } = fieldSize.current
     const bubbles = bubblesRef.current
     const isHighlighting = Date.now() < highlightUntil
     const isDragging = !!draggingIdRef.current
@@ -1925,7 +1927,7 @@ export function Visualization({
     // forever once they stop moving.
     needsRedrawRef.current = spriteDeferredRef.current
     scheduleNextFrame()
-  }, [selectedId, paused, highlightUntil, favorites, sizeMetric, topLabel, onTogglePaused, isMobile, scheduleNextFrame, topOffset, cancelScheduledFrame])
+  }, [selectedId, paused, highlightUntil, favorites, sizeMetric, topLabel, isMobile, scheduleNextFrame, topOffset, cancelScheduledFrame])
 
   tickRef.current = tick
 
@@ -1963,7 +1965,9 @@ export function Visualization({
     // Rounded so tiny resize jitter doesn't trigger re-renders.
     if (!isMobile) {
       const raw = Math.sqrt((displayWidth * displayHeight) / (1600 * 860))
-      setViewportScale(Math.round(Math.min(1.35, Math.max(0.7, raw)) * 100) / 100)
+      // Allow the same proportions on a small tablet while keeping the
+      // existing 14px minimum radius for readable logos and pointer targets.
+      setViewportScale(Math.round(Math.min(1.35, Math.max(0.55, raw)) * 100) / 100)
     }
 
     // On desktop we let CSS (width:100%; height:100%) handle sizing cleanly
@@ -1979,18 +1983,22 @@ export function Visualization({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }
 
-    // After resize (especially orientation change), force planets back inside the new bounds
-    const bubbles = bubblesRef.current
-    if (bubbles.length > 0) {
-      const w = canvas.width
-      const h = canvas.height
-      const mobileBottomReserve = isMobile ? 125 : 0
-      const hard = isMobile ? 45 : 12
-
-      bubbles.forEach(b => {
-        b.x = Math.max(b.r + hard, Math.min(w - b.r - hard, b.x))
-        b.y = Math.max(b.r + hard + topOffset, Math.min(h - b.r - hard - mobileBottomReserve, b.y))
-      })
+    if (!displayWidth || !displayHeight) return
+    const previous = fieldSize.current
+    fieldSize.current = { width: displayWidth, height: displayHeight }
+    if (previous.width && previous.height &&
+        (previous.width !== displayWidth || previous.height !== displayHeight)) {
+      // Reproject the existing layout instead of piling every out-of-bounds
+      // planet against the same edge after a resize. Keep velocities intact.
+      const sx = displayWidth / previous.width
+      const sy = displayHeight / previous.height
+      const layouts = new Set([bubblesRef.current, ...layoutCacheRef.current.values()])
+      for (const layout of layouts) {
+        for (const b of layout) {
+          b.x *= sx
+          b.y *= sy
+        }
+      }
     }
   }, [isMobile, markNeedsRedraw])
 
@@ -2043,8 +2051,8 @@ export function Visualization({
     if (!canvas) return { x: 0, y: 0 }
     const rect = canvas.getBoundingClientRect()
     return {
-      x: ((clientX - rect.left) / rect.width) * canvas.width,
-      y: ((clientY - rect.top) / rect.height) * canvas.height,
+      x: ((clientX - rect.left) / rect.width) * fieldSize.current.width,
+      y: ((clientY - rect.top) / rect.height) * fieldSize.current.height,
     }
   }
 
@@ -2064,10 +2072,7 @@ export function Visualization({
     // - Use screen pixels for comfortable finger size (min ~30-34px tap radius)
     // - Combine with planet radius but don't over-extend
     // - This prevents "tap empty space selects planet" and "tap one, gets another"
-    const rect = canvas.getBoundingClientRect()
-    const scale = canvas.width / rect.width
-
-    const minTapRadiusWorld = isMobile ? 44 / scale : 18 / scale   // More comfortable tap area on mobile for reliable selection
+    const minTapRadiusWorld = isMobile ? 44 : 18
 
     for (let i = 0; i < currentBubbles.length; i++) {
       const b = currentBubbles[i]
@@ -2221,45 +2226,8 @@ export function Visualization({
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerLeave}
         onPointerCancel={handlePointerLeave}
-        className="cursor-grab active:cursor-grabbing touch-none"
+        className={`cursor-grab active:cursor-grabbing touch-none ${tokens.length ? '' : 'invisible'}`}
       />
-      {/* Floating labels removed — text is now rendered inside the planets via canvas */}
-
-      {!overlay && (
-      <div
-        className="absolute left-3 md:left-4 hud px-3 py-1.5 md:px-3.5 md:py-2 rounded-2xl text-[10px] md:text-[11px] flex items-center gap-x-2.5 md:gap-x-3 z-30"
-        style={{ top: `${Math.max(12, topOffset + 6)}px` }}
-      >
-        <div className="text-white/70">
-          Visible <span className="font-semibold tabular-nums text-white ml-0.5">{tokens.length}</span>
-        </div>
-
-        <div className="w-px h-3 bg-white/15" />
-
-        <button
-          onClick={onTogglePaused}
-          className={`flex items-center gap-1 transition-colors ${
-            paused ? 'text-red-400 hover:text-red-300' : 'text-emerald-400 hover:text-emerald-300'
-          }`}
-          title="Pause or resume the physics simulation (Space)"
-        >
-          <span className={`w-1.5 h-1.5 rounded-full ${paused ? 'bg-red-400' : 'bg-emerald-400'}`} />
-          {paused ? 'Paused' : 'Live'}
-        </button>
-
-        <div className="w-px h-3 bg-white/15 hidden lg:block" />
-
-        <div className="text-white/45 hidden lg:flex items-center gap-1.5">
-          Drag to fling
-          <span className="text-white/20">·</span>
-          <span className="kbd">←→</span>
-          <span className="kbd">Space</span>
-          <span className="kbd">H</span>
-          <span className="kbd">F</span>
-          <span className="kbd">Esc</span>
-        </div>
-      </div>
-      )}
 
       {tokens.length === 0 && emptyMessage !== null && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-[#6b7280] text-sm z-10">

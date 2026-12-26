@@ -810,13 +810,46 @@ async function backfillFromCoinPaprika(tokens: TokenPrice[]): Promise<number> {
 // 'pulsechain' or you get the Ethereum token's numbers. This bit us with HEX.
 // =====================================================
 
-// CoinGecko id -> PulseChain contract address.
-// Harvested via DexScreener search and then gated: an address was only accepted when
+// Liberty's launchpad has multiple tokens with the same ticker. Pin the verified
+// contracts alongside their identities rather than looking them up by symbol.
+// https://apis.libertyswap.finance/v2/launchpad/token-list
+const LIBERTY_PULSE_TOKENS = [
+  {
+    id: 'liberty-dex-pulsechain',
+    symbol: 'DEX',
+    name: 'Liberty DEX',
+    image: '/liberty-dex.webp',
+    address: '0x4570EC29744701Ec3D09Fd54Fa7538C7a27dF30C',
+  },
+  {
+    id: 'liberty-lend-pulsechain',
+    symbol: 'LEND',
+    name: 'Liberty Lend',
+    image: '/liberty-lend.webp',
+    address: '0xF49f8d574663B04b9510876E82c15eB10e8eE078',
+  },
+  {
+    id: 'liberty-coin-pulsechain',
+    symbol: 'LBS',
+    name: 'Liberty Coin',
+    image: '/liberty-lbs.webp',
+    address: '0x3905f9Aa638EfDe3c7629A4bC8214432a54c127e',
+  },
+  {
+    id: 'winter-protocol-pulsechain',
+    symbol: 'WINTER',
+    name: 'Winter Protocol',
+    image: '/liberty-winter.webp',
+    address: '0x1Ac4691e8b308a7E01C1ed9611D198590bf3e18f',
+  },
+]
+
+// Token id -> PulseChain contract address.
+// For CoinGecko listings, an address was only accepted when
 // the pair's USD price was within 12% of CoinGecko's price for that id. That check is
 // what keeps same-symbol clones out (PulseChain has several duplicate tickers).
 const PULSECHAIN_TOKEN_ADDRESSES: Record<string, string> = {
-  // ProveX has no CoinGecko listing at all, so unlike every other entry here it
-  // has no CoinGecko record to attach to: it is built from scratch out of
+  // ProveX has no CoinGecko listing. Its record is built from scratch out of
   // DexScreener data (see DEX_ONLY_PULSE_TOKENS). Address verified on-chain via
   // rpc.pulsechain.com — name "ProveX", symbol "PRVX", 18 decimals.
   'provex': '0xF6f8Db0aBa00007681F8fAF16A0FDa1c9B030b11',
@@ -871,6 +904,7 @@ const PULSECHAIN_TOKEN_ADDRESSES: Record<string, string> = {
   'impls-finance': '0x5f63BC3d5bd234946f18d24e98C324f629D9d60e',           // IMPLS
   'hocus-pocus-finance': '0xd22E78C22D7E77229d60cc9fC57b0E294F54488E',     // HOC
   'pulse-drip': '0xeB2CEed77147893Ba8B250c796c2d4EF02a72B68',              // PDRIP
+  ...Object.fromEntries(LIBERTY_PULSE_TOKENS.map(t => [t.id, t.address])),
 }
 // Deliberately absent (checked, no confident PulseChain match on DexScreener):
 // PLS (native coin, no token contract — CoinPaprika covers its market cap, and its PRICE is now mirrored from the WPLS pool below), the bridged DAI/HEX/USDC
@@ -916,6 +950,12 @@ const DEX_ONLY_PULSE_TOKENS: TokenPrice[] = [
     price_change_percentage_24h: 0,
     dexOnly: true,
   },
+  ...LIBERTY_PULSE_TOKENS.map(({ id, symbol, name, image }) => ({
+    id, symbol, name, image,
+    current_price: 0,
+    price_change_percentage_24h: 0,
+    dexOnly: true,
+  })),
 ]
 
 /**
@@ -1313,8 +1353,11 @@ async function backfillFromDexScreener(tokens: TokenPrice[]): Promise<number> {
     // back to CoinGecko's staler ones and values flapped between sources.
     const pairPrice = parseFloat(pair.priceUsd)
     if (pairPrice > 0) adoptPoolPrice(token, pairPrice, pair)
-    if (typeof pair.priceChange?.h24 === 'number') {
+    if (Number.isFinite(pair.priceChange?.h24)) {
       token.price_change_percentage_24h = pair.priceChange.h24
+    } else if (token.dexOnly) {
+      // No other feed covers this token. The stub's initial zero isn't a quote.
+      token.unpriceable = true
     }
 
     // Fill the 1H chip only where nothing filled it already.
@@ -1323,9 +1366,7 @@ async function backfillFromDexScreener(tokens: TokenPrice[]): Promise<number> {
     // move covers every venue the token trades on; DexScreener's covers the
     // one pool this response describes. For a token listed on CoinGecko the
     // aggregate is the better number and overwriting it would be a quiet
-    // downgrade. The tokens that gain something here are the DEX-only ones,
-    // PRVX and DEVC, which have no CoinGecko listing at all and whose 1H chip
-    // was simply blank.
+    // downgrade. DEX-only tokens have no CoinGecko reading for this window.
     if (
       token.price_change_percentage_1h == null &&
       typeof pair.priceChange?.h1 === 'number'
@@ -1814,7 +1855,7 @@ async function resolveChainTokens(ids: string[], chain: string): Promise<ChainLo
 /**
  * Adds order-flow counts to a whole ecosystem tab.
  *
- * PulseChain gets its flow from a hand-kept map of 35 contract addresses. That
+ * PulseChain gets its flow from a hand-kept map of contract addresses. That
  * does not scale to three more chains, so these tabs resolve their addresses
  * through api/token-addresses, which answers with just the coins asked for.
  * Measured coverage on the current tabs: 100/100 Base, 99/100 Solana and 98/100
@@ -2172,14 +2213,18 @@ async function fetchAllCoins(onPartial?: (partial: MarketData) => void): Promise
     // DexScreener backfill below can fill them in like any other Pulse token.
     // Guarded against an id that is already on screen from a real listing.
     for (const stub of DEX_ONLY_PULSE_TOKENS) {
-      // Guarded on the symbol too, not just the id: if one of these ever gets
-      // a CoinGecko listing it will arrive under CoinGecko's own id, and the
-      // real record has to win rather than the tab showing the coin twice.
+      // A listing may arrive under a different id. Prefer the contract when
+      // available so an unrelated token with the same ticker can't hide it.
+      const contract = PULSECHAIN_TOKEN_ADDRESSES[stub.id].toLowerCase()
       const already =
         seen.has(stub.id) ||
-        limitedPulseTail.some(
-          t => t.id === stub.id || t.symbol.toUpperCase() === stub.symbol.toUpperCase()
-        )
+        limitedPulseTail.some(t => {
+          if (t.id === stub.id) return true
+          const address = pulseKnown.info.get(t.id)?.address || PULSECHAIN_TOKEN_ADDRESSES[t.id]
+          return address
+            ? address.toLowerCase() === contract
+            : t.symbol.toUpperCase() === stub.symbol.toUpperCase()
+        })
       if (already) continue
       seen.add(stub.id)
       limitedPulseTail.push({ ...stub })
@@ -2225,7 +2270,7 @@ async function fetchAllCoins(onPartial?: (partial: MarketData) => void): Promise
       }
     }
 
-    // The pass above only knows the 35 hand-mapped addresses. This one covers
+    // The pass above only knows the hand-mapped addresses. This one covers
     // the whole tab from the lookup already done for the visitor filter, and it
     // is where the CoinGecko price breakage actually gets repaired: 32 of 103
     // PulseChain coins were priced more than 5x away from their own pool, and

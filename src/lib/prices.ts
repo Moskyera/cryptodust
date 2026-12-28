@@ -842,6 +842,13 @@ const LIBERTY_PULSE_TOKENS = [
     image: '/liberty-winter.webp',
     address: '0x1Ac4691e8b308a7E01C1ed9611D198590bf3e18f',
   },
+  {
+    id: 'liberty-pns-pulsechain',
+    symbol: 'PNS',
+    name: 'PNS',
+    image: '/liberty-pns.webp',
+    address: '0x1E0bbbd12207279fA8e6919EF27139849022032e',
+  },
 ]
 
 // Token id -> PulseChain contract address.
